@@ -177,81 +177,62 @@ app.post(
 // LOGIN API - ASSIGNMENT 3
 // ========================================
 
-app.post(
-  "/api/auth/login",
-  createLimit(),
-  async (req, res) => {
-    // Extract login details
+// Login API
+app.post("/api/auth/login", createLimit(), async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
 
-    const email = normalizeEmail(req.body?.email);
-
-    const password = req.body?.password;
-
-    // Validate email
-
-    if (email.length > 254 || !isEmail(email)) {
-      return res.status(400).json({
-        message: "Enter a valid email address.",
-      });
-    }
-
-    // Validate password
-
-    if (
-      typeof password !== "string" ||
-      !password.trim()
-    ) {
-      return res.status(400).json({
-        message: "Enter your password.",
-      });
-    }
-
-    // Search for the user in MySQL
-
-    const user = await User.findOne({
-      where: {
-        email: email,
-      },
-    });
-
-    // User does not exist
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
-
-    // Verify entered password
-
-    const matches = await argon2.verify(
-      user.passwordHash,
-      password
-    );
-
-    // Incorrect password
-
-    if (!matches) {
-      return res.status(401).json({
-        message: "Incorrect password",
-      });
-    }
-
-    // Successful login
-
-    res.set("Cache-Control", "no-store");
-
-    return res.status(200).json({
-      message: "Login successful",
-
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-      },
+  // Validate email
+  if (email.length > 254 || !isEmail(email)) {
+    return res.status(400).json({
+      message: "Enter a valid email address.",
     });
   }
-);
+
+  // Validate password
+  if (typeof password !== "string" || !password.trim()) {
+    return res.status(400).json({
+      message: "Enter your password.",
+    });
+  }
+
+  // Search for the user in MySQL
+  const user = await User.findOne({
+    where: { email },
+  });
+
+  // User does not exist
+  if (!user) {
+    return res.status(404).json({
+      message: "User not found",
+    });
+  }
+
+  // Verify the password
+  const matches = await argon2.verify(
+    user.passwordHash,
+    password
+  );
+
+  // Incorrect password
+  if (!matches) {
+    return res.status(401).json({
+      message: "User not authorized",
+    });
+  }
+
+  // Successful login
+  res.set("Cache-Control", "no-store");
+
+  return res.status(200).json({
+    message: "User login sucessful",
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    },
+  });
+});
 
 // ========================================
 // CENTRALISED ERROR HANDLING
@@ -298,11 +279,11 @@ app.use((error, req, res, next) => {
 async function start() {
   await User.sync();
 
-  app.listen(3000, "127.0.0.1", (error) => {
+  app.listen(3001, "127.0.0.1", (error) => {
     if (error) throw error;
 
     console.log(
-      "PocketFlow API running at http://127.0.0.1:3000"
+      "PocketFlow API running at http://127.0.0.1:3001"
     );
   });
 }

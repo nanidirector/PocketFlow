@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 // Backend signup API
-const signupUrl = "http://127.0.0.1:3000/api/auth/signup";
+const signupUrl = "http://127.0.0.1:3001/api/auth/signup";
 
 // Initial form values
 const emptyForm = {

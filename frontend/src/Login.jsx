@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 // Backend login API
-const loginUrl = "http://127.0.0.1:3000/api/auth/login";
+const loginUrl = "http://127.0.0.1:3001/api/auth/login";
 
 export default function Login({ onSignup }) {
   // Form states

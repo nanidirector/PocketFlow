@@ -1,0 +1,542 @@
+/* PocketFlow colours and global defaults */
+:root {
+  --ink: #191934;
+  --muted: #62657c;
+  --purple: #5943d6;
+  --green: #137550;
+  --red: #ad2844;
+  --paper: #faf9f6;
+  font-family: "Manrope Variable", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body, h1, h2, p {
+  margin: 0;
+}
+
+body {
+  background: radial-gradient(
+    ellipse at 0 100%,
+    #efeafe,
+    transparent 45%
+  );
+}
+
+::selection {
+  background: #ded7ff;
+  color: #251d58;
+}
+
+svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+button, input {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 4px;
+}
+
+/* Desktop layout */
+.page {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100svh;
+  max-width: 1700px;
+  margin: auto;
+  padding: clamp(16px, 1.5vw, 26px);
+}
+
+.brand, .panel {
+  grid-column: 1;
+  width: min(84%, 430px);
+  margin: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -1.2px;
+}
+
+.panel {
+  min-width: 0;
+  padding: 32px 0 48px;
+}
+
+.panel h1 {
+  font-size: clamp(30px, 3vw, 42px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  word-spacing: 0.05em;
+}
+
+.intro, .success p {
+  color: var(--muted);
+  margin: 12px 0 32px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Form fields */
+.panel label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  color: #72758b;
+  background: white;
+  border: 1px solid #d9d9e5;
+  border-radius: 14px;
+  box-shadow: 0 2px 4px #211d4e06;
+}
+
+.control input {
+  flex: 1;
+  min-width: 0;
+  height: 54px;
+  outline: none;
+  color: var(--ink);
+  font-size: 16px;
+  caret-color: var(--purple);
+}
+
+.control input::placeholder {
+  color: #707286;
+  font-size: 15px;
+}
+
+.control:hover {
+  border-color: #b5afd1;
+}
+
+.control:focus-within {
+  color: var(--purple);
+  border-color: var(--purple);
+  box-shadow: 0 0 0 4px #5943d617;
+}
+
+/* Password visibility button */
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -9px;
+  border-radius: 10px;
+}
+
+.toggle:hover {
+  background: #f2efff;
+  color: var(--purple);
+}
+
+.toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Validation feedback */
+.help {
+  min-height: 31px;
+  padding: 5px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.control:has(> .lucide-circle-check):not(:focus-within) {
+  background: #f6fdf9;
+  border-color: #8fcbb0;
+}
+
+.control:has(> .lucide-circle-check) + .help {
+  color: var(--green);
+}
+
+.control.invalid {
+  background: #fff8f9;
+  border-color: #c64660;
+  color: var(--red);
+}
+
+.control.invalid:focus-within {
+  box-shadow: 0 0 0 4px #c6466018;
+}
+
+.help.error {
+  color: var(--red);
+}
+
+.help strong {
+  color: #995004;
+  font-weight: 800;
+}
+
+/* Submit button */
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 55px;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: linear-gradient(
+    115deg,
+    #684fe4,
+    #4a32c5
+  );
+  box-shadow:
+    0 9px 22px #5943d62b,
+    inset 0 1px #ffffff40;
+  color: white;
+  font-weight: 750;
+}
+
+.primary:hover {
+  box-shadow: 0 12px 26px #5943d645;
+}
+
+.primary:active {
+  filter: brightness(0.92);
+}
+
+/* Form footer */
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.note::before, .note::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #dedde8;
+}
+
+/* Success screen */
+.success > svg {
+  width: 72px;
+  height: 72px;
+  padding: 14px;
+  margin-bottom: 20px;
+  color: var(--green);
+  background: #dcf6e9;
+  border-radius: 50%;
+}
+
+/* Sunset and mountains */
+.horizon {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 30px;
+  color: white;
+  background: linear-gradient(
+    #292368,
+    #624db8 24%,
+    #c480bd 40%,
+    #ffb599 51%,
+    #ffe398 61%
+  );
+}
+
+.horizon h2 {
+  position: absolute;
+  top: 12%;
+  width: 100%;
+  z-index: 1;
+  text-align: center;
+  font-size: clamp(38px, 4.45vw, 8svh);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+  word-spacing: 0.05em;
+}
+
+.horizon em {
+  display: block;
+  color: #ffedce;
+  font: italic 1.09em Georgia, serif;
+}
+
+/* Glowing sun */
+.sun {
+  position: absolute;
+  left: 57%;
+  top: 53%;
+  transform: translate(-50%, -50%);
+  width: min(23%, 19svh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(
+    #fffdee,
+    #ffe392
+  );
+  box-shadow: 0 0 70px 28px #ffda838c;
+}
+
+.sun::before, .sun::after {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  border: 1px solid #fff5da55;
+  border-radius: 50%;
+}
+
+.sun::after {
+  inset: -40%;
+  opacity: 0.55;
+}
+
+.scenery {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Example savings goal */
+.goal {
+  --progress: 80%;
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88%, 375px);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 20px;
+  border: 1px solid #ffffff47;
+  border-radius: 22px;
+  background:
+    linear-gradient(
+      120deg,
+      #ffffff26,
+      #ffffff10
+    ),
+    #292552a8;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 16px 38px #0d092c40;
+  font-weight: 750;
+}
+
+.goal svg {
+  background: #ffe4be;
+  color: #402e71;
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+  border-radius: 50%;
+}
+
+.goal small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
+  color: #ece9ff;
+}
+
+/* Circular progress indicator */
+.goal strong {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  font-size: 13px;
+  background:
+    radial-gradient(
+      closest-side,
+      #38335e 82%,
+      transparent 85%
+    ),
+    conic-gradient(
+      #ffdaad var(--progress),
+      #ffffff30 0
+    );
+}
+
+/* Animations and transitions */
+@media (prefers-reduced-motion: no-preference) {
+  .panel, .success {
+    animation: enter 0.4s ease-out;
+  }
+
+  .control, .toggle {
+    transition: 0.2s;
+  }
+
+  .primary, .primary svg {
+    transition:
+      transform 0.2s,
+      box-shadow 0.2s;
+  }
+
+  .primary:hover {
+    transform: translateY(-2px);
+  }
+
+  .primary:hover svg {
+    transform: translateX(4px);
+  }
+
+  .scenery circle, .scenery ellipse {
+    animation: glow 3s ease-in-out infinite alternate;
+  }
+
+  .scenery :nth-child(3n) {
+    animation-delay: -1.5s;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes glow {
+  from {
+    opacity: 0.4;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Phones and tablets */
+@media (max-width: 850px) {
+  .page {
+    display: block;
+    padding: 0;
+  }
+
+  .horizon {
+    height: clamp(120px, 22svh, 205px);
+    border-radius: 0 0 24px 24px;
+  }
+
+  .horizon h2, .goal {
+    display: none;
+  }
+
+  .brand {
+    position: absolute;
+    top: 0;
+    left: 6%;
+    z-index: 2;
+    margin-top: 14px;
+    font-size: 22px;
+    color: white;
+    text-shadow: 0 2px 8px #17134280;
+  }
+
+  .brand svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .panel {
+    width: min(88%, 430px);
+    padding: 32px 0;
+  }
+
+  .sun {
+    width: min(16%, 9svh);
+    left: 68%;
+  }
+}
+
+/* Short laptop screens */
+@media (max-height: 760px) {
+  .brand {
+    margin-top: 8px;
+  }
+
+  .panel {
+    padding: 18px 0;
+  }
+
+  .intro {
+    margin-bottom: 20px;
+  }
+
+  .control input {
+    height: 47px;
+  }
+
+  .help {
+    min-height: 26px;
+    padding: 3px 0;
+  }
+
+  .primary {
+    min-height: 50px;
+    margin-top: 6px;
+  }
+
+  .note {
+    margin-top: 12px;
+  }
+}
+
+@media (max-height: 650px) {
+  .panel {
+    padding: 12px 0;
+  }
+
+  .intro {
+    margin: 8px 0 14px;
+  }
+
+  .panel label {
+    margin-bottom: 6px;
+  }
+}

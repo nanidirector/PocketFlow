@@ -10,22 +10,17 @@ import {
   CircleCheck,
 } from "lucide-react";
 
-// =========================================
-// INITIAL FORM VALUES
-// =========================================
+// Backend API endpoint
+const signupUrl = "http://127.0.0.1:3000/api/auth/signup";
 
+// Initial form values
 const emptyForm = {
   name: "",
   email: "",
   password: "",
 };
 
-const minLength = 8;
-
-// =========================================
-// FORM FIELD CONFIGURATION
-// =========================================
-
+// Form field configuration
 const fields = [
   {
     name: "name",
@@ -34,7 +29,6 @@ const fields = [
     placeholder: "Enter your full name",
     icon: UserRound,
   },
-
   {
     name: "email",
     label: "Email address",
@@ -42,7 +36,6 @@ const fields = [
     placeholder: "you@example.com",
     icon: Mail,
   },
-
   {
     name: "password",
     label: "Password",
@@ -52,35 +45,34 @@ const fields = [
   },
 ];
 
-// =========================================
-// VALIDATION FUNCTION
-// =========================================
-
+// Frontend validation
 function validate({ name, email, password }) {
   const errors = {};
-
-  // Name validation
-
-  if (!name.trim()) {
-    errors.name = "Enter your full name.";
-  }
-
-  // Email validation
 
   const address = email.trim();
 
   const emailPattern =
     /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
+  // Name validation
+  if (!name.trim()) {
+    errors.name = "Enter your full name.";
+  } else if (name.trim().length > 100) {
+    errors.name = "Use up to 100 characters.";
+  }
+
+  // Email validation
   if (!address) {
     errors.email = "Enter your email address.";
-  } else if (!emailPattern.test(address)) {
+  } else if (
+    address.length > 254 ||
+    !emailPattern.test(address)
+  ) {
     errors.email = "Use an address like you@example.com.";
   }
 
   // Password validation
-
-  const remaining = minLength - [...password].length;
+  const remaining = 8 - [...password].length;
 
   if (!password.trim()) {
     errors.password = "Enter a password.";
@@ -93,39 +85,30 @@ function validate({ name, email, password }) {
   return errors;
 }
 
-// =========================================
-// SIGNUP COMPONENT
-// =========================================
-
 export default function Signup() {
-  // Form data
-
+  // Form states
   const [formData, setFormData] = useState(emptyForm);
-
-  // Track fields that the user has interacted with
-
   const [touched, setTouched] = useState({});
 
-  // Password visibility
-
+  // Password states
   const [showPassword, setShowPassword] = useState(false);
-
-  // Caps Lock detection
-
   const [capsLock, setCapsLock] = useState(false);
 
-  // Submission status
+  // API states
+  const [loading, setLoading] = useState(false);
+  const [created, setCreated] = useState(false);
 
-  const [submitted, setSubmitted] = useState(false);
-
-  // Calculate validation errors from current form data
+  // Error states
+  const [emailError, setEmailError] = useState("");
+  const [formError, setFormError] = useState("");
 
   const errors = validate(formData);
 
-  // =========================================
-  // HANDLE INPUT CHANGES
-  // =========================================
+  if (emailError) {
+    errors.email = emailError;
+  }
 
+  // Handle input changes
   function handleChange(event) {
     const { name, value } = event.target;
 
@@ -133,12 +116,15 @@ export default function Signup() {
       ...previous,
       [name]: value,
     }));
+
+    if (name === "email") {
+      setEmailError("");
+    }
+
+    setFormError("");
   }
 
-  // =========================================
-  // HANDLE INPUT BLUR
-  // =========================================
-
+  // Handle input focus loss
   function handleBlur(event) {
     const { name } = event.target;
 
@@ -152,118 +138,144 @@ export default function Signup() {
     }
   }
 
-  // =========================================
-  // CAPS LOCK DETECTION
-  // =========================================
-
+  // Detect Caps Lock
   function checkCapsLock(event) {
-    setCapsLock(event.getModifierState("CapsLock"));
+    setCapsLock(
+      event.getModifierState("CapsLock")
+    );
   }
 
-  // =========================================
-  // FORM SUBMISSION
-  // =========================================
-
-  function handleSubmit(event) {
+  // Submit form to backend
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    // Find the first invalid input
+    if (loading) return;
 
+    const form = event.currentTarget;
+
+    setTouched({
+      name: true,
+      email: true,
+      password: true,
+    });
+
+    // Check for validation errors
     const firstInvalid = fields.find(
       (field) => errors[field.name]
     );
 
-    // Display all validation errors
-
     if (firstInvalid) {
-      setTouched({
-        name: true,
-        email: true,
-        password: true,
-      });
-
-      event.currentTarget.elements
+      form.elements
         .namedItem(firstInvalid.name)
         .focus();
 
       return;
     }
 
-    // Backend API integration will be added later
-
-    // Clear form data
-
-    setFormData(emptyForm);
-
-    setTouched({});
-
+    setLoading(true);
+    setFormError("");
     setShowPassword(false);
-
     setCapsLock(false);
 
-    setSubmitted(true);
+    try {
+      // Send signup request
+      const response = await fetch(signupUrl, {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+        },
+
+        body: JSON.stringify(formData),
+
+        signal: AbortSignal.timeout(15000),
+      });
+
+      // Handle duplicate email
+      if (response.status === 409) {
+        setEmailError("User already exists");
+
+        form.elements
+          .namedItem("email")
+          .focus();
+
+        return;
+      }
+
+      // Handle other API errors
+      if (response.status !== 201) {
+        const data = await response
+          .json()
+          .catch(() => null);
+
+        setFormError(
+          data?.message ||
+            "Could not create account. Please try again."
+        );
+
+        return;
+      }
+
+      // Successful registration
+      setFormData(emptyForm);
+      setTouched({});
+      setCreated(true);
+    } catch (error) {
+      // Handle network failures
+      setFormError(
+        error.name === "TimeoutError"
+          ? "Signup timed out. Please try again."
+          : "Cannot reach the server. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
-  // =========================================
-  // SUCCESS SCREEN
-  // =========================================
-
-  if (submitted) {
+  // Successful signup screen
+  if (created) {
     return (
       <div className="success">
+        <CircleCheck aria-hidden="true" />
 
-        <CircleCheck
-          size={54}
-          aria-hidden="true"
-        />
-
-        <h1>Details validated!</h1>
+        <h1>Account created!</h1>
 
         <p role="status">
-          All three fields passed. This demo cleared your
-          details without creating an account.
+          Welcome to PocketFlow. Your account is ready.
         </p>
 
         <button
           className="primary"
           type="button"
           autoFocus
-          onClick={() => setSubmitted(false)}
+          onClick={() => setCreated(false)}
         >
-          Try again
+          Create another account
 
           <ArrowRight
             size={20}
             aria-hidden="true"
           />
         </button>
-
       </div>
     );
   }
 
-  // =========================================
-  // SIGNUP USER INTERFACE
-  // =========================================
-
+  // Signup form
   return (
     <>
-      {/* Signup heading */}
-
       <h1>Create your account</h1>
 
       <p className="intro">
         Sign up to track your everyday spending.
       </p>
 
-      {/* Signup form */}
-
       <form
         method="post"
         noValidate
         onSubmit={handleSubmit}
+        aria-busy={loading}
       >
-
         {fields.map(
           ({
             name,
@@ -282,27 +294,20 @@ export default function Signup() {
               !errors[name] &&
               (touched[name] || isPassword);
 
-            // Dynamic password feedback
-
             let hint = "";
 
             if (isPassword) {
               hint = formData.password
                 ? errors.password ||
                   "Length requirement met."
-                : `Use at least ${minLength} characters.`;
+                : "Use at least 8 characters.";
             }
 
             return (
               <div key={name}>
-
-                {/* Input label */}
-
                 <label htmlFor={name}>
                   {label}
                 </label>
-
-                {/* Input container */}
 
                 <div
                   className={
@@ -311,27 +316,18 @@ export default function Signup() {
                       : "control"
                   }
                 >
-
-                  {/* Dynamic validation icon */}
-
                   {valid ? (
-
                     <CircleCheck
                       size={20}
                       color="#16865c"
                       aria-hidden="true"
                     />
-
                   ) : (
-
                     <Icon
                       size={20}
                       aria-hidden="true"
                     />
-
                   )}
-
-                  {/* Input field */}
 
                   <input
                     id={name}
@@ -361,22 +357,16 @@ export default function Signup() {
                         : undefined
                     }
                     aria-invalid={Boolean(error)}
-                    aria-describedby={`${name}-help`}
-                    minLength={
-                      isPassword
-                        ? minLength
-                        : undefined
-                    }
+                    aria-describedby={name + "-help"}
+                    readOnly={loading}
                     required
                   />
 
-                  {/* Password visibility button */}
-
                   {isPassword && (
-
                     <button
                       className="toggle"
                       type="button"
+                      disabled={loading}
                       aria-label={
                         showPassword
                           ? "Hide password"
@@ -388,20 +378,14 @@ export default function Signup() {
                         )
                       }
                     >
-
                       {showPassword ? (
                         <EyeOff size={20} />
                       ) : (
                         <Eye size={20} />
                       )}
-
                     </button>
-
                   )}
-
                 </div>
-
-                {/* Validation messages */}
 
                 <p
                   className={
@@ -409,17 +393,17 @@ export default function Signup() {
                       ? "help error"
                       : "help"
                   }
-                  id={`${name}-help`}
+                  id={name + "-help"}
                   aria-live="polite"
                 >
                   {error || hint}
 
                   {isPassword && capsLock && (
-                    <strong> Caps Lock is on.</strong>
+                    <strong>
+                      {" "}Caps Lock is on.
+                    </strong>
                   )}
-
                 </p>
-
               </div>
             );
           }
@@ -430,21 +414,34 @@ export default function Signup() {
         <button
           className="primary"
           type="submit"
+          disabled={loading}
         >
-          Sign up
+          {loading
+            ? "Creating account…"
+            : "Sign up"}
 
-          <ArrowRight
-            size={20}
-            aria-hidden="true"
-          />
+          {!loading && (
+            <ArrowRight
+              size={20}
+              aria-hidden="true"
+            />
+          )}
         </button>
 
-        {/* Demo information */}
+        {/* API error messages */}
 
-        <p className="note">
-          Demo only. Use sample details.
-        </p>
-
+        {formError ? (
+          <p
+            className="help error"
+            role="alert"
+          >
+            {formError}
+          </p>
+        ) : (
+          <p className="note">
+            One account per email address
+          </p>
+        )}
       </form>
     </>
   );

@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node app.js"
+    "test": "node --test",
+    "start": "node --env-file-if-exists=.env app.js",
+    "dev": "node --env-file-if-exists=.env --watch app.js"
   },
   "keywords": [],
   "author": "",

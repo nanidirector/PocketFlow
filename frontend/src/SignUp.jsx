@@ -10,7 +10,7 @@ import {
   CircleCheck,
 } from "lucide-react";
 
-// Backend API endpoint
+// Backend signup API
 const signupUrl = "http://127.0.0.1:3000/api/auth/signup";
 
 // Initial form values
@@ -85,7 +85,7 @@ function validate({ name, email, password }) {
   return errors;
 }
 
-export default function Signup() {
+export default function Signup({ onLogin }) {
   // Form states
   const [formData, setFormData] = useState(emptyForm);
   const [touched, setTouched] = useState({});
@@ -145,7 +145,7 @@ export default function Signup() {
     );
   }
 
-  // Submit form to backend
+  // Handle signup submission
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -159,7 +159,7 @@ export default function Signup() {
       password: true,
     });
 
-    // Check for validation errors
+    // Check validation errors
     const firstInvalid = fields.find(
       (field) => errors[field.name]
     );
@@ -202,7 +202,7 @@ export default function Signup() {
         return;
       }
 
-      // Handle other API errors
+      // Handle other errors
       if (response.status !== 201) {
         const data = await response
           .json()
@@ -221,7 +221,6 @@ export default function Signup() {
       setTouched({});
       setCreated(true);
     } catch (error) {
-      // Handle network failures
       setFormError(
         error.name === "TimeoutError"
           ? "Signup timed out. Please try again."
@@ -232,7 +231,7 @@ export default function Signup() {
     }
   }
 
-  // Successful signup screen
+  // Successful registration screen
   if (created) {
     return (
       <div className="success">
@@ -248,9 +247,9 @@ export default function Signup() {
           className="primary"
           type="button"
           autoFocus
-          onClick={() => setCreated(false)}
+          onClick={onLogin}
         >
-          Create another account
+          Log in
 
           <ArrowRight
             size={20}
@@ -428,7 +427,7 @@ export default function Signup() {
           )}
         </button>
 
-        {/* API error messages */}
+        {/* Server error messages */}
 
         {formError ? (
           <p
@@ -437,12 +436,26 @@ export default function Signup() {
           >
             {formError}
           </p>
-        ) : (
-          <p className="note">
-            One account per email address
-          </p>
-        )}
+        ) : null}
       </form>
+
+      {/* Navigation to login page */}
+
+      <p className="note">
+        Already have an account?
+
+        <button
+          type="button"
+          onClick={onLogin}
+          disabled={loading}
+          style={{
+            color: "var(--purple)",
+            fontWeight: 800,
+          }}
+        >
+          Log in
+        </button>
+      </p>
     </>
   );
 }

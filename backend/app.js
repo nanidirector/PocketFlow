@@ -87,20 +87,32 @@ app.use(express.json({ limit: "8kb" }));
 
 // API rate limiting
 
-const signupLimit = rateLimit({
-  windowMs: 60_000,
-  limit: 15,
+function createLimit() {
+  return rateLimit({
+    windowMs: 60_000,
+    limit: 15,
 
-  message: {
-    message: "Too many attempts. Try again in a minute.",
-  },
-});
+    message: {
+      message: "Too many attempts. Try again in a minute.",
+    },
+  });
+}
 
-// Signup API
+// Common email formatting function
+
+function normalizeEmail(value) {
+  return typeof value === "string"
+    ? value.trim().toLowerCase()
+    : "";
+}
+
+// ========================================
+// SIGNUP API - ASSIGNMENT 2
+// ========================================
 
 app.post(
   "/api/auth/signup",
-  signupLimit,
+  createLimit(),
   async (req, res) => {
     const body = req.body ?? {};
 
@@ -109,14 +121,11 @@ app.post(
         ? body.name.trim()
         : "";
 
-    const email =
-      typeof body.email === "string"
-        ? body.email.trim().toLowerCase()
-        : "";
+    const email = normalizeEmail(body.email);
 
     const password = body.password;
 
-    // Name validation
+    // Validate name
 
     if (!name || name.length > 100) {
       return res.status(400).json({
@@ -124,7 +133,7 @@ app.post(
       });
     }
 
-    // Email validation
+    // Validate email
 
     if (email.length > 254 || !isEmail(email)) {
       return res.status(400).json({
@@ -132,7 +141,7 @@ app.post(
       });
     }
 
-    // Password validation
+    // Validate password
 
     if (
       typeof password !== "string" ||
@@ -144,13 +153,13 @@ app.post(
       });
     }
 
-    // Hash the password
+    // Hash password
 
     const passwordHash = await argon2.hash(password, {
       type: argon2.argon2id,
     });
 
-    // Store the user in MySQL
+    // Create user
 
     await User.create({
       name,
@@ -158,15 +167,95 @@ app.post(
       passwordHash,
     });
 
-    // Successful registration
-
-    res.status(201).json({
+    return res.status(201).json({
       message: "Account created successfully",
     });
   }
 );
 
-// Centralised error handling
+// ========================================
+// LOGIN API - ASSIGNMENT 3
+// ========================================
+
+app.post(
+  "/api/auth/login",
+  createLimit(),
+  async (req, res) => {
+    // Extract login details
+
+    const email = normalizeEmail(req.body?.email);
+
+    const password = req.body?.password;
+
+    // Validate email
+
+    if (email.length > 254 || !isEmail(email)) {
+      return res.status(400).json({
+        message: "Enter a valid email address.",
+      });
+    }
+
+    // Validate password
+
+    if (
+      typeof password !== "string" ||
+      !password.trim()
+    ) {
+      return res.status(400).json({
+        message: "Enter your password.",
+      });
+    }
+
+    // Search for the user in MySQL
+
+    const user = await User.findOne({
+      where: {
+        email: email,
+      },
+    });
+
+    // User does not exist
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    // Verify entered password
+
+    const matches = await argon2.verify(
+      user.passwordHash,
+      password
+    );
+
+    // Incorrect password
+
+    if (!matches) {
+      return res.status(401).json({
+        message: "Incorrect password",
+      });
+    }
+
+    // Successful login
+
+    res.set("Cache-Control", "no-store");
+
+    return res.status(200).json({
+      message: "Login successful",
+
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+  }
+);
+
+// ========================================
+// CENTRALISED ERROR HANDLING
+// ========================================
 
 app.use((error, req, res, next) => {
   // Duplicate email
@@ -185,7 +274,7 @@ app.use((error, req, res, next) => {
     });
   }
 
-  // Oversized request
+  // Large request
 
   if (error.type === "entity.too.large") {
     return res.status(413).json({
@@ -193,16 +282,18 @@ app.use((error, req, res, next) => {
     });
   }
 
-  // Unexpected server errors
+  // Unexpected errors
 
-  console.error("Signup failed", error.name);
+  console.error("Request failed", error.name);
 
-  res.status(500).json({
-    message: "Could not create account. Please try again.",
+  return res.status(500).json({
+    message: "Something went wrong. Please try again.",
   });
 });
 
-// Database synchronisation and server startup
+// ========================================
+// START SERVER
+// ========================================
 
 async function start() {
   await User.sync();

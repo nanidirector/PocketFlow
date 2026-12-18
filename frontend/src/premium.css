@@ -325,3 +325,180 @@
   }
 
 }
+/* =========================================
+   POCKETFLOW — PREMIUM MEMBERSHIP
+   ========================================= */
+
+.pf-upgrade:has(.pf-perks) {
+  max-width: 100%;
+}
+
+.pf-perks {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pf-perks .pf-member {
+  margin: 0;
+  letter-spacing: normal;
+}
+
+
+/* =========================================
+   LEADERBOARD POPUP
+   ========================================= */
+
+.pf-board {
+  margin: auto;
+
+  width: min(540px, 94vw);
+  max-height: 82dvh;
+
+  overflow: auto;
+
+  padding: clamp(14px, 4vw, 24px);
+
+  border: 0;
+  border-radius: 22px;
+
+  background: #ffffff;
+  color: #251e45;
+
+  box-shadow: 0 24px 80px #1e134f40;
+}
+
+.pf-board::backdrop {
+  background: #1710348c;
+}
+
+
+/* =========================================
+   LEADERBOARD HEADER
+   ========================================= */
+
+.pf-board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pf-board-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.pf-board-head small {
+  color: #6a6382;
+}
+
+.pf-board-head button {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 38px;
+  height: 38px;
+
+  border-radius: 50%;
+
+  background: #f3efff;
+  color: #503795;
+}
+
+
+/* =========================================
+   LEADERBOARD TABLE
+   ========================================= */
+
+.pf-board table {
+  width: 100%;
+
+  border-collapse: collapse;
+
+  text-align: left;
+  font-size: 14px;
+}
+
+.pf-board th,
+.pf-board td {
+  padding: 13px 8px;
+
+  border-bottom: 1px solid #eeebf7;
+}
+
+.pf-board th {
+  color: #6a6382;
+
+  font-size: 12px;
+}
+
+.pf-board td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+.pf-board tr > :last-child {
+  text-align: right;
+
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* =========================================
+   CURRENT USER HIGHLIGHT
+   ========================================= */
+
+.pf-board .pf-you {
+  color: #5030a4;
+
+  background: #f2edff;
+
+  font-weight: 800;
+}
+
+
+/* =========================================
+   REFRESH BUTTON
+   ========================================= */
+
+.pf-board .pf-resume {
+  margin: 18px auto 0;
+
+  gap: 8px;
+}
+
+
+/* =========================================
+   ERROR MESSAGE
+   ========================================= */
+
+.pf-board [role="alert"] {
+  color: #af2541;
+}
+
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+   ========================================= */
+
+@media (max-width: 700px) {
+
+  .pf-perks {
+    width: 100%;
+
+    justify-content: flex-start;
+  }
+
+  .pf-board th,
+  .pf-board td {
+    padding: 11px 4px;
+
+    font-size: 13px;
+  }
+
+}

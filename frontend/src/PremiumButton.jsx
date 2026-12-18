@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import "./premium.css";
+import Leaderboard from "./Leaderboard.jsx";
 
 // =========================================
 // CASHFREE SDK LOADER
@@ -645,17 +646,7 @@ export default function PremiumButton({
 
       {isPremium ? (
 
-        <span className="pf-member">
-
-          <Crown
-            size={17}
-            aria-hidden="true"
-          />
-
-          Premium member
-
-        </span>
-
+        <Leaderboard request={request} />
       ) : (
 
         <div className="pf-pay-actions">

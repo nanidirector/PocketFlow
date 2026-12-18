@@ -33,7 +33,7 @@ const expenseRoutes = require(
 const paymentRoutes = require(
   "./src/routes/paymentRoutes"
 );
-
+const premiumRoutes = require("./src/routes/premiumRoutes");
 // =========================================
 // ERROR HANDLING MIDDLEWARE
 // =========================================
@@ -234,6 +234,11 @@ app.use(
 app.use(
   "/api/expenses",
   expenseRoutes
+);
+
+app.use(
+  "/api/premium",
+  premiumRoutes
 );
 
 // =========================================

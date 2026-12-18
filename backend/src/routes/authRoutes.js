@@ -1,15 +1,23 @@
 const express = require("express");
 
-const { rateLimit } = require("express-rate-limit");
+const {
+  rateLimit,
+} = require("express-rate-limit");
 
 const {
   signup,
   login,
+  me,
+  logout,
 } = require("../controllers/authController");
 
 const {
   requireUser,
 } = require("../middleware/authMiddleware");
+
+// =========================================
+// INITIALIZE ROUTER
+// =========================================
 
 const router = express.Router();
 
@@ -19,20 +27,26 @@ const router = express.Router();
 
 function createLimit() {
   return rateLimit({
-    windowMs: 60 * 1000,
+
+    windowMs: 60_000,
+
     limit: 15,
+
     standardHeaders: "draft-7",
+
     legacyHeaders: false,
 
     message: {
       message:
-        "Too many attempts. Please try again in a minute.",
+        "Too many attempts. Try again in a minute.",
     },
+
   });
 }
 
 // =========================================
 // SIGNUP ROUTE
+// POST /api/auth/signup
 // =========================================
 
 router.post(
@@ -43,6 +57,7 @@ router.post(
 
 // =========================================
 // LOGIN ROUTE
+// POST /api/auth/login
 // =========================================
 
 router.post(
@@ -52,36 +67,25 @@ router.post(
 );
 
 // =========================================
-// GET AUTHENTICATED USER
+// GET CURRENT USER
+// GET /api/auth/me
 // =========================================
 
-router.get("/me", requireUser, (req, res) => {
-  return res.status(200).json({
-    message: "User authenticated successfully",
-
-    user: {
-      id: req.user.id,
-      name: req.user.name,
-      email: req.user.email,
-    },
-  });
-});
+router.get(
+  "/me",
+  requireUser,
+  me
+);
 
 // =========================================
 // LOGOUT ROUTE
+// POST /api/auth/logout
 // =========================================
 
-router.post("/logout", (req, res) => {
-  // Clear any remaining legacy session cookie
-  res.clearCookie("pf_session", {
-    path: "/api",
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-  });
-
-  return res.status(204).end();
-});
+router.post(
+  "/logout",
+  logout
+);
 
 // =========================================
 // EXPORT ROUTER

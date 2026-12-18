@@ -1,27 +1,60 @@
 const express = require("express");
+
 const cors = require("cors");
 
-// Database configuration
+// =========================================
+// DATABASE CONFIGURATION
+// =========================================
+
 const db = require("./src/config/database");
 
-// Database models
+// =========================================
+// DATABASE MODELS
+// =========================================
+
 const User = require("./src/models/User");
+
 const Expense = require("./src/models/Expense");
 
-// Application routes
-const authRoutes = require("./src/routes/authRoutes");
-const expenseRoutes = require("./src/routes/expenseRoutes");
-
-// Centralized error handler
-const errorHandler = require("./src/middleware/errorHandler");
+const Order = require("./src/models/Order");
 
 // =========================================
-// APPLICATION CONFIGURATION
+// IMPORT ROUTES
+// =========================================
+
+const authRoutes = require(
+  "./src/routes/authRoutes"
+);
+
+const expenseRoutes = require(
+  "./src/routes/expenseRoutes"
+);
+
+const paymentRoutes = require(
+  "./src/routes/paymentRoutes"
+);
+
+// =========================================
+// ERROR HANDLING MIDDLEWARE
+// =========================================
+
+const errorHandler = require(
+  "./src/middleware/errorHandler"
+);
+
+// =========================================
+// INITIALIZE EXPRESS APPLICATION
 // =========================================
 
 const app = express();
 
-const PORT = Number(process.env.PORT || 3001);
+const host = "127.0.0.1";
+
+const port = Number(
+  process.env.PORT || 3001
+);
+
+// Hide Express identification header
 
 app.disable("x-powered-by");
 
@@ -30,96 +63,211 @@ app.disable("x-powered-by");
 // =========================================
 
 const allowedOrigins = [
+
   "http://localhost:5174",
+
   "http://127.0.0.1:5174",
+
   "http://localhost:4173",
+
   "http://127.0.0.1:4173",
+
 ];
 
 app.use(
+
   cors({
+
     origin: allowedOrigins,
 
+    credentials: true,
+
     methods: [
+
       "GET",
+
       "POST",
-      "PUT",
-      "PATCH",
+
       "DELETE",
+
       "OPTIONS",
+
     ],
 
     allowedHeaders: [
+
       "Content-Type",
+
       "Authorization",
+
       "Accept",
-      "X-PocketFlow-User",
+
     ],
+
   })
+
 );
 
 // =========================================
-// REQUEST PROTECTION
+// API REQUEST VALIDATION
 // =========================================
 
 app.use("/api", (req, res, next) => {
-  res.set("Cache-Control", "no-store");
+
+  // Prevent caching of sensitive API responses
+
+  res.set(
+    "Cache-Control",
+    "no-store"
+  );
 
   const origin = req.get("Origin");
 
-  if (origin && !allowedOrigins.includes(origin)) {
+  // Identify Cashfree webhook requests
+
+  const isWebhook =
+
+    req.method === "POST" &&
+
+    req.path === "/payments/webhook";
+
+  // Validate browser origin
+
+  // Cashfree webhook authentication is
+  // handled by signature verification.
+
+  if (
+    !isWebhook &&
+    origin &&
+    !allowedOrigins.includes(origin)
+  ) {
+
     return res.status(403).json({
+
       message: "Origin not allowed.",
+
     });
+
   }
+
+  // Check whether request contains a body
+
+  const hasBody =
+
+    Number(req.get("Content-Length")) > 0 ||
+
+    Boolean(req.get("Transfer-Encoding"));
+
+  // Validate JSON content type
 
   if (
     req.method === "POST" &&
-    req.path !== "/auth/logout" &&
+    hasBody &&
     !req.is("application/json")
   ) {
+
     return res.status(415).json({
+
       message: "Send a JSON request body.",
+
     });
+
   }
 
   next();
+
 });
 
 // =========================================
-// BODY PARSER
+// PAYMENT ROUTES
 // =========================================
 
-app.use(express.json({ limit: "8kb" }));
+// IMPORTANT:
+// Register payment routes before express.json()
+// because Cashfree webhook signature verification
+// requires the original request body.
+
+app.use(
+  "/api/payments",
+  paymentRoutes
+);
 
 // =========================================
-// HEALTH CHECK
+// JSON BODY PARSER
 // =========================================
+
+// Parse JSON for authentication
+// and expense-related requests.
+
+app.use(
+
+  express.json({
+
+    limit: "8kb",
+
+  })
+
+);
+
+// =========================================
+// AUTHENTICATION ROUTES
+// =========================================
+
+// POST /api/auth/signup
+// POST /api/auth/login
+// GET  /api/auth/me
+// POST /api/auth/logout
+
+app.use(
+  "/api/auth",
+  authRoutes
+);
+
+// =========================================
+// EXPENSE ROUTES
+// =========================================
+
+// GET    /api/expenses
+// POST   /api/expenses
+// DELETE /api/expenses/:id
+
+app.use(
+  "/api/expenses",
+  expenseRoutes
+);
+
+// =========================================
+// SERVER HEALTH CHECK
+// =========================================
+
+// GET /api/health
 
 app.get("/api/health", (req, res) => {
-  return res.status(200).json({
+
+  res.json({
+
     success: true,
+
     message: "PocketFlow API is running",
+
     authentication: "JWT",
+
   });
+
 });
 
 // =========================================
-// APPLICATION ROUTES
-// =========================================
-
-app.use("/api/auth", authRoutes);
-
-app.use("/api/expenses", expenseRoutes);
-
-// =========================================
-// UNKNOWN ROUTES
+// HANDLE UNKNOWN API ROUTES
 // =========================================
 
 app.use((req, res) => {
-  return res.status(404).json({
-    message: "Route not found.",
+
+  res.status(404).json({
+
+    message: "API route not found.",
+
   });
+
 });
 
 // =========================================
@@ -129,49 +277,90 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 // =========================================
-// DATABASE AND SERVER STARTUP
+// DATABASE CONNECTION AND SERVER STARTUP
 // =========================================
 
-async function startServer() {
-  // Verify database connection
+async function start() {
+
+  // Authenticate MySQL connection
+
   await db.authenticate();
 
-  console.log("MySQL connected successfully");
+  console.log(
+    "MySQL connected successfully."
+  );
 
-  // Synchronize database tables
+  // =======================================
+  // SYNCHRONIZE DATABASE TABLES
+  // =======================================
+
+  // Create missing tables without
+  // dropping existing user data.
+
+  // Users must be initialized first because
+  // expenses and orders reference users.
+
   await User.sync();
 
   await Expense.sync();
 
+  await Order.sync();
+
   console.log(
-    "Database tables synchronized successfully"
+    "Users, expenses and orders tables are ready."
   );
 
-  // Start Express server
-  app.listen(PORT, "127.0.0.1", (error) => {
+  // =======================================
+  // START EXPRESS SERVER
+  // =======================================
+
+  app.listen(port, host, (error) => {
+
     if (error) {
+
       console.error(
-        "Server startup failed:",
+        "Could not start PocketFlow:",
         error.code
       );
 
       process.exit(1);
+
     }
 
     console.log(
-      `PocketFlow API running at http://127.0.0.1:${PORT}`
+      `PocketFlow API running at http://${host}:${port}`
     );
 
-    console.log("JWT authentication enabled");
   });
+
 }
 
-// Handle startup errors
-startServer().catch((error) => {
-  console.error(
-    "Application startup failed:",
-    error.original?.code || error.name
-  );
+// =========================================
+// EXECUTE APPLICATION
+// =========================================
 
-  process.exit(1);
-});
+if (require.main === module) {
+
+  start().catch((error) => {
+
+    console.error(
+
+      "Startup failed:",
+
+      error.original?.code ||
+      error.code ||
+      error.name
+
+    );
+
+    process.exit(1);
+
+  });
+
+}
+
+// =========================================
+// EXPORT EXPRESS APPLICATION
+// =========================================
+
+module.exports = app;

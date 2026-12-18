@@ -12,7 +12,22 @@ const {
 } = require("../services/tokenService");
 
 // =========================================
-// VALIDATE USER CREDENTIALS
+// PUBLIC USER INFORMATION
+// =========================================
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    isPremium:
+      user.isPremium === true ||
+      user.isPremium === 1,
+  };
+}
+
+// =========================================
+// VALIDATE CREDENTIALS
 // =========================================
 
 function readCredentials(body) {
@@ -49,8 +64,11 @@ async function signup(req, res) {
 
   const credentials = readCredentials(req.body);
 
-  // Validate user input
-  if (!name || name.length > 100 || !credentials) {
+  if (
+    !name ||
+    name.length > 100 ||
+    !credentials
+  ) {
     return res.status(400).json({
       message: "Check your name, email and password.",
     });
@@ -58,7 +76,6 @@ async function signup(req, res) {
 
   const { email, password } = credentials;
 
-  // Validate password length
   if ([...password].length < 15) {
     return res.status(400).json({
       message: "Use at least 15 characters.",
@@ -66,13 +83,17 @@ async function signup(req, res) {
   }
 
   // Hash password using Argon2
+
   const passwordHash = await hashPassword(password);
 
-  // Store user in database
+  // Every new user starts with free membership.
+  // The existing error handler handles duplicate email.
+
   await User.create({
     name,
     email,
     passwordHash,
+    isPremium: false,
   });
 
   return res.status(201).json({
@@ -87,7 +108,6 @@ async function signup(req, res) {
 async function login(req, res) {
   const credentials = readCredentials(req.body);
 
-  // Validate email and password
   if (!credentials) {
     return res.status(400).json({
       message: "Enter a valid email and password.",
@@ -96,46 +116,68 @@ async function login(req, res) {
 
   const { email, password } = credentials;
 
-  // Find user in database
+  // Find registered user
+
   const user = await User.scope("forLogin").findOne({
     where: { email },
   });
 
-  // Handle unregistered user
   if (!user) {
     return res.status(404).json({
       message: "User not found",
     });
   }
 
-  // Verify password using Argon2
+  // Verify password
+
   const matches = await verifyPassword(
     user.passwordHash,
     password
   );
 
-  // Handle incorrect password
   if (!matches) {
     return res.status(401).json({
       message: "User not authorized",
     });
   }
 
-  // Generate JWT access token
-  const token = generateAccessToken(user);
+  // Prepare public user details
 
-  // Send token and public user details
+  const profile = publicUser(user);
+
+  // Generate JWT
+
+  const token = await generateAccessToken(profile);
+
   return res.status(200).json({
     message: "User login successful",
-
     token,
-
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    },
+    user: profile,
   });
+}
+
+// =========================================
+// GET CURRENT USER
+// =========================================
+
+function me(req, res) {
+  return res.json({
+    user: publicUser(req.user),
+  });
+}
+
+// =========================================
+// LOGOUT CONTROLLER
+// =========================================
+
+function logout(req, res) {
+  // Clear any legacy session cookie
+
+  res.clearCookie("pf_session", {
+    path: "/api",
+  });
+
+  return res.status(204).end();
 }
 
 // =========================================
@@ -145,4 +187,6 @@ async function login(req, res) {
 module.exports = {
   signup,
   login,
+  me,
+  logout,
 };

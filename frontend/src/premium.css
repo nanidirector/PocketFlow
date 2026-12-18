@@ -1,0 +1,327 @@
+/* =========================================
+   POCKETFLOW PREMIUM MEMBERSHIP
+   ========================================= */
+
+.pf-ledger .pf-heading {
+  align-items: center;
+  gap: 16px;
+}
+
+.pf-heading .pf-date {
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   PREMIUM CONTAINER
+   ========================================= */
+
+.pf-upgrade {
+  display: grid;
+
+  justify-items: end;
+
+  gap: 9px;
+
+  margin-left: auto;
+
+  max-width: min(100%, 420px);
+
+  min-width: 0;
+}
+
+/* =========================================
+   SHARED COMPONENT STYLING
+   ========================================= */
+
+.pf-pay-actions,
+.pf-buy,
+.pf-member,
+.pf-pay-note,
+.pf-resume {
+  display: flex;
+  align-items: center;
+}
+
+.pf-pay-actions {
+  flex-wrap: wrap;
+
+  justify-content: flex-end;
+
+  gap: 10px;
+}
+
+/* =========================================
+   PURCHASE BUTTON AND MEMBERSHIP BADGE
+   ========================================= */
+
+.pf-buy,
+.pf-member {
+  justify-content: center;
+
+  gap: 9px;
+
+  min-height: 44px;
+
+  padding: 10px 15px;
+
+  border-radius: 14px;
+
+  font-size: 14px;
+
+  font-weight: 800;
+
+  line-height: 1.35;
+}
+
+/* =========================================
+   BUY PREMIUM BUTTON
+   ========================================= */
+
+.pf-buy {
+  color: #ffffff;
+
+  background: linear-gradient(
+    115deg,
+    #302464,
+    #5234b5 66%,
+    #6747ce
+  );
+
+  border: 1px solid #493392;
+
+  box-shadow:
+    0 5px 12px #36207122,
+    inset 0 1px 0 #ffffff26;
+}
+
+.pf-buy svg {
+  color: #ffda89;
+}
+
+/* =========================================
+   PREMIUM PRICE
+   ========================================= */
+
+.pf-price {
+  border-left: 1px solid #ffffff4d;
+
+  padding-left: 10px;
+
+  color: #ffe3a4;
+
+  white-space: nowrap;
+
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   ACTIVE PREMIUM MEMBERSHIP
+   ========================================= */
+
+.pf-member {
+  background: linear-gradient(
+    115deg,
+    #fff6dc,
+    #ffedbb
+  );
+
+  border: 1px solid #edd59e;
+
+  color: #674207;
+}
+
+/* =========================================
+   RESUME CHECKOUT BUTTON
+   ========================================= */
+
+.pf-resume {
+  justify-content: center;
+
+  min-height: 44px;
+
+  padding: 8px 12px;
+
+  background: #ffffff;
+
+  border: 1px solid #d9d2f1;
+
+  border-radius: 12px;
+
+  color: #503795;
+
+  font-size: 13px;
+
+  font-weight: 750;
+}
+
+/* =========================================
+   BUTTON INTERACTIONS
+   ========================================= */
+
+.pf-buy:enabled:hover {
+  box-shadow: 0 7px 18px #34217540;
+}
+
+.pf-resume:enabled:hover {
+  background: #f0ecff;
+}
+
+.pf-upgrade button:focus-visible {
+  outline-offset: 4px;
+}
+
+/* =========================================
+   PAYMENT NOTIFICATIONS
+   ========================================= */
+
+.pf-pay-note {
+  gap: 8px;
+
+  max-width: 100%;
+
+  padding: 8px 12px;
+
+  border-radius: 11px;
+
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  font-weight: 700;
+
+  overflow-wrap: anywhere;
+}
+
+.pf-pay-note button {
+  display: grid;
+
+  place-items: center;
+
+  min-width: 28px;
+
+  min-height: 28px;
+
+  border-radius: 8px;
+}
+
+.pf-pay-note button:hover {
+  background: #0000000d;
+}
+
+/* =========================================
+   SUCCESS MESSAGE
+   ========================================= */
+
+.pf-pay-success {
+  background: #daf6eb;
+  color: #115d46;
+}
+
+/* =========================================
+   FAILURE MESSAGE
+   ========================================= */
+
+.pf-pay-error {
+  background: #ffe6ed;
+  color: #98223d;
+}
+
+/* =========================================
+   PENDING MESSAGE
+   ========================================= */
+
+.pf-pay-pending {
+  background: #fff2cf;
+  color: #72500b;
+}
+
+/* =========================================
+   FULL WIDTH EXPENSE HISTORY
+   ========================================= */
+
+.pf-ledger .pf-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* =========================================
+   BUTTON ANIMATIONS
+   ========================================= */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .pf-buy {
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .pf-buy:enabled:hover {
+    transform: translateY(-1px);
+  }
+
+  .pf-spin {
+    animation: pf-rotate 900ms linear infinite;
+  }
+
+}
+
+@keyframes pf-rotate {
+
+  to {
+    transform: rotate(1turn);
+  }
+
+}
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+   ========================================= */
+
+@media (max-width: 790px) {
+
+  .pf-ledger .pf-heading {
+    align-items: stretch;
+
+    flex-direction: column;
+
+    gap: 12px;
+  }
+
+  .pf-upgrade,
+  .pf-pay-actions {
+    width: 100%;
+
+    max-width: none;
+  }
+
+  .pf-buy,
+  .pf-resume {
+    flex: 1 1 auto;
+  }
+
+  .pf-pay-note {
+    justify-self: stretch;
+  }
+
+  .pf-pay-note button {
+    margin-left: auto;
+  }
+
+  .pf-buy {
+    font-size: 13px;
+
+    padding: 10px;
+
+    gap: 7px;
+  }
+
+  .pf-member {
+    justify-self: start;
+
+    min-height: 36px;
+
+    font-size: 13px;
+  }
+
+}

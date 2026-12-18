@@ -1,8 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useState } from "react";
 
 import {
   CalendarDays,
@@ -12,14 +8,18 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { api } from "./api.js";
+import {
+  api,
+  getToken,
+  clearToken,
+} from "./api.js";
 
 import ExpenseHistory from "./ExpenseHistory.jsx";
 
 import "./expenses.css";
 
 // =========================================
-// CURRENCY FORMATTING
+// CURRENCY FORMATTER
 // =========================================
 
 const currency = new Intl.NumberFormat("en-IN", {
@@ -27,12 +27,8 @@ const currency = new Intl.NumberFormat("en-IN", {
   currency: "INR",
 });
 
-function money(amount) {
-  return currency.format(Number(amount));
-}
-
 // =========================================
-// DATE FORMATTING
+// DATE FORMATTER
 // =========================================
 
 const calendar = new Intl.DateTimeFormat("en-IN", {
@@ -42,31 +38,16 @@ const calendar = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
 });
 
-// =========================================
-// CALCULATE TOTAL EXPENSES
-// =========================================
-
-function total(rows) {
-  const paise = rows.reduce((sum, row) => {
-    const [whole, fraction = ""] =
-      String(row.amount).split(".");
-
-    return (
-      sum +
-      Number(whole) * 100 +
-      Number(fraction.padEnd(2, "0"))
-    );
-  }, 0);
-
-  return money(paise / 100);
+function money(amount) {
+  return currency.format(Number(amount));
 }
 
 // =========================================
-// EXPENSE SUMMARY COMPONENT
+// EXPENSE SUMMARY
 // =========================================
 
 function Summary({ expenses, today }) {
-  // Filter current month's expenses
+
   const month = expenses.filter((row) => {
     const date = new Date(row.createdAt);
 
@@ -76,227 +57,49 @@ function Summary({ expenses, today }) {
     );
   });
 
-  // Filter today's expenses
-  const day = month.filter((row) => {
-    const date = new Date(row.createdAt);
+  const day = month.filter(
+    (row) =>
+      new Date(row.createdAt).getDate() ===
+      today.getDate()
+  );
 
-    return date.getDate() === today.getDate();
-  });
+  function card(label, rows) {
+
+    // Calculate using integer paise
+    // to avoid floating-point addition errors
+
+    const paise = rows.reduce(
+      (sum, row) =>
+        sum + Math.round(Number(row.amount) * 100),
+      0
+    );
+
+    return (
+      <div>
+        <p>{label}</p>
+
+        <strong>
+          {money(paise / 100)}
+        </strong>
+
+        <span>
+          {rows.length}{" "}
+          {rows.length === 1
+            ? "expense"
+            : "expenses"}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <section
       className="pf-summary"
       aria-label="Spending totals"
     >
-      {/* Today's spending */}
-
-      <div>
-        <p>Spent today</p>
-
-        <strong>{total(day)}</strong>
-
-        <span>
-          {day.length}{" "}
-          {day.length === 1
-            ? "expense"
-            : "expenses"}
-        </span>
-      </div>
-
-      {/* Monthly spending */}
-
-      <div>
-        <p>This month</p>
-
-        <strong>{total(month)}</strong>
-
-        <span>
-          {month.length}{" "}
-          {month.length === 1
-            ? "expense"
-            : "expenses"}
-        </span>
-      </div>
+      {card("Spent today", day)}
+      {card("This month", month)}
     </section>
-  );
-}
-
-// =========================================
-// ADD EXPENSE FORM COMPONENT
-// =========================================
-
-function ExpenseForm({
-  categories,
-  onSave,
-  busy,
-  saving,
-}) {
-  const [error, setError] = useState("");
-
-  const amountInput = useRef(null);
-
-  async function submit(event) {
-    event.preventDefault();
-
-    if (busy) return;
-
-    const form = event.currentTarget;
-
-    // Collect form values
-    const data = Object.fromEntries(
-      new FormData(form)
-    );
-
-    // Validate description
-    if (!data.description.trim()) {
-      setError("Enter a valid description.");
-
-      form.elements.description.focus();
-
-      return;
-    }
-
-    setError("");
-
-    try {
-      // Send expense to backend
-      await onSave(data);
-
-      // Clear form after successful submission
-      form.reset();
-
-      amountInput.current?.focus();
-
-    } catch (err) {
-      setError(
-        err.message || "Unable to add expense."
-      );
-    }
-  }
-
-  return (
-    <form
-      className="pf-card pf-form"
-      onSubmit={submit}
-      onInput={() => setError("")}
-    >
-      {/* Form heading */}
-
-      <h2>
-        <Wallet
-          size={21}
-          aria-hidden="true"
-        />
-
-        New expense
-      </h2>
-
-      {/* Amount input */}
-
-      <label htmlFor="amount">
-        Amount
-      </label>
-
-      <div className="pf-field pf-amount">
-        <span aria-hidden="true">₹</span>
-
-        <input
-          ref={amountInput}
-          name="amount"
-          id="amount"
-          type="number"
-          min="0.01"
-          max="999999999.99"
-          step="0.01"
-          inputMode="decimal"
-          placeholder="0.00"
-          readOnly={busy}
-          required
-        />
-
-        <small>INR</small>
-      </div>
-
-      {/* Description input */}
-
-      <label htmlFor="description">
-        Description
-      </label>
-
-      <div className="pf-field">
-        <input
-          name="description"
-          id="description"
-          type="text"
-          maxLength={160}
-          placeholder="What did you spend on?"
-          readOnly={busy}
-          required
-        />
-      </div>
-
-      {/* Category dropdown */}
-
-      <label htmlFor="category">
-        Category
-      </label>
-
-      <div className="pf-field pf-select">
-        <select
-          name="category"
-          id="category"
-          defaultValue=""
-          disabled={busy}
-          required
-        >
-          <option value="" disabled>
-            Choose a category
-          </option>
-
-          {categories.map((name) => (
-            <option
-              key={name}
-              value={name}
-            >
-              {name}
-            </option>
-          ))}
-        </select>
-
-        <ChevronDown
-          size={17}
-          aria-hidden="true"
-        />
-      </div>
-
-      {/* Form errors */}
-
-      {error && (
-        <p
-          className="pf-error"
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-
-      {/* Submit button */}
-
-      <button
-        className="pf-add"
-        type="submit"
-        disabled={busy}
-      >
-        <Plus
-          size={19}
-          aria-hidden="true"
-        />
-
-        {saving
-          ? "Saving..."
-          : "Add expense"}
-      </button>
-    </form>
   );
 }
 
@@ -309,52 +112,75 @@ export default function Expenses({
   logo,
   onExit,
 }) {
-  // Expense data
+
+  // =========================================
+  // STATE MANAGEMENT
+  // =========================================
+
   const [expenses, setExpenses] = useState([]);
 
   const [categories, setCategories] = useState([]);
 
-  // Loading and request status
   const [status, setStatus] = useState("loading");
 
   const [action, setAction] = useState("");
 
-  // Notifications and errors
-  const [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState("");
 
   const [error, setError] = useState("");
 
-  // Category filter
-  const [filter, setFilter] = useState("");
+  const [notice, setNotice] = useState("");
 
-  // Current date
   const [today, setToday] = useState(
     () => new Date()
   );
 
-  // Generate user initials
+  const [sessionToken] = useState(getToken);
+
+  const busy = Boolean(action);
+
+  // =========================================
+  // USER PROFILE INITIALS
+  // =========================================
+
   const initials = user.name
+    .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
     .toUpperCase();
 
-  // =======================================
-  // FETCH EXPENSES ON PAGE LOAD
-  // =======================================
+  // =========================================
+  // FETCH AUTHENTICATED USER EXPENSES
+  // =========================================
 
   useEffect(() => {
+
     const controller = new AbortController();
 
-    async function fetchExpenses() {
+    const { signal } = controller;
+
+    async function loadExpenses() {
+
       try {
+
         const data = await api("/expenses", {
-          userId: user.id,
-          signal: controller.signal,
+          signal,
         });
 
-        if (controller.signal.aborted) return;
+        if (signal.aborted) return;
+
+        // Validate backend response
+
+        if (
+          !Array.isArray(data?.expenses) ||
+          !Array.isArray(data?.categories)
+        ) {
+          throw new Error(
+            "The server returned an invalid expense list."
+          );
+        }
 
         setExpenses(data.expenses);
 
@@ -363,41 +189,63 @@ export default function Expenses({
         setStatus("ready");
 
       } catch (err) {
-        if (controller.signal.aborted) return;
 
-        // Handle expired sessions
+        if (signal.aborted) return;
+
+        // JWT expired or invalid
+
         if (err.status === 401) {
-          onExit();
-
-          return;
+          return onExit();
         }
 
-        setStatus("failed");
-
         setError(err.message);
+
+        setStatus("failed");
       }
     }
 
-    fetchExpenses();
+    // =========================================
+    // CHECK SESSION ACROSS BROWSER TABS
+    // =========================================
 
-    // Update date automatically
-    const timer = setInterval(() => {
-      setToday(new Date());
-    }, 60000);
+    function checkSession() {
 
-    // Verify session when returning to the tab
+      if (getToken() === sessionToken) {
+        return true;
+      }
+
+      window.location.reload();
+
+      return false;
+    }
+
+    // =========================================
+    // VERIFY ACCOUNT WHEN TAB IS REOPENED
+    // =========================================
+
     async function checkAccount() {
+
       setToday(new Date());
+
+      if (!checkSession()) return;
 
       try {
-        await api("/auth/me", {
-          userId: user.id,
-          signal: controller.signal,
+
+        const data = await api("/auth/me", {
+          signal,
         });
 
-      } catch (err) {
         if (
-          !controller.signal.aborted &&
+          !signal.aborted &&
+          data.user.id !== user.id
+        ) {
+          window.location.reload();
+        }
+
+      } catch (err) {
+
+        if (
+          !signal.aborted &&
           err.status === 401
         ) {
           onExit();
@@ -405,29 +253,55 @@ export default function Expenses({
       }
     }
 
+    // Load expenses
+
+    loadExpenses();
+
+    // Update date every minute
+
+    const timer = setInterval(() => {
+      setToday(new Date());
+    }, 60000);
+
+    // Register browser event listeners
+
+    window.addEventListener(
+      "storage",
+      checkSession
+    );
+
     window.addEventListener(
       "focus",
       checkAccount
     );
 
     // Cleanup
+
     return () => {
+
       controller.abort();
 
       clearInterval(timer);
+
+      window.removeEventListener(
+        "storage",
+        checkSession
+      );
 
       window.removeEventListener(
         "focus",
         checkAccount
       );
     };
-  }, [user.id, onExit]);
 
-  // =======================================
-  // SUCCESS NOTIFICATION TIMER
-  // =======================================
+  }, [user.id, onExit, sessionToken]);
+
+  // =========================================
+  // AUTOMATIC SUCCESS MESSAGE REMOVAL
+  // =========================================
 
   useEffect(() => {
+
     if (!notice) return;
 
     const timer = setTimeout(() => {
@@ -438,11 +312,69 @@ export default function Expenses({
 
   }, [notice]);
 
-  // =======================================
-  // ADD EXPENSE API
-  // =======================================
+  // =========================================
+  // ADD EXPENSE
+  // =========================================
 
-  async function save(body) {
+  async function addExpense(event) {
+
+    event.preventDefault();
+
+    if (busy) return;
+
+    // Ensure the same account is logged in
+
+    if (
+      !sessionToken ||
+      getToken() !== sessionToken
+    ) {
+      return onExit();
+    }
+
+    const form = event.currentTarget;
+
+    const fields = new FormData(form);
+
+    const amount = fields.get("amount").trim();
+
+    const description = fields
+      .get("description")
+      .trim();
+
+    const category = fields.get("category");
+
+    // =========================================
+    // VALIDATE AMOUNT
+    // =========================================
+
+    if (
+      !/^\d{1,9}(\.\d{1,2})?$/.test(amount) ||
+      Number(amount) <= 0
+    ) {
+      setError(
+        "Enter a positive amount with up to two decimal places."
+      );
+
+      return;
+    }
+
+    // =========================================
+    // VALIDATE DESCRIPTION
+    // =========================================
+
+    if (!description) {
+
+      setError(
+        "Enter a short description."
+      );
+
+      form.elements
+        .namedItem("description")
+        .focus();
+
+      return;
+    }
+
     setAction("save");
 
     setError("");
@@ -450,142 +382,195 @@ export default function Expenses({
     setNotice("");
 
     try {
-      const data = await api("/expenses", {
-        method: "POST",
-        body,
-        userId: user.id,
-      });
 
-      const expense = data.expense;
+      // JWT is attached automatically by api.js
+      // Backend determines the userId
 
-      // Update current date
-      setToday(new Date());
+      const { expense } = await api(
+        "/expenses",
+        {
+          method: "POST",
 
-      // Add new expense to the beginning
-      setExpenses((previous) => [
+          body: {
+            amount,
+            description,
+            category,
+          },
+        }
+      );
+
+      if (!expense?.id) {
+
+        throw new Error(
+          "Could not confirm the save. Refresh before trying again."
+        );
+      }
+
+      // Add new expense immediately to UI
+
+      setExpenses((rows) => [
         expense,
-        ...previous,
+        ...rows,
       ]);
 
       // Reset category filter
+
       setFilter("");
 
-      // Show success notification
+      // Update current date
+
+      setToday(new Date());
+
+      // Display success message
+
       setNotice(
-        `${money(expense.amount)} added successfully.`
+        money(expense.amount) +
+        " added to your expenses."
       );
 
+      // Reset form
+
+      form.reset();
+
+      form.elements
+        .namedItem("amount")
+        .focus();
+
     } catch (err) {
+
       if (err.status === 401) {
-        onExit();
+        return onExit();
       }
 
-      throw err;
+      setError(err.message);
 
     } finally {
+
       setAction("");
     }
   }
 
-  // =======================================
-  // DELETE EXPENSE API
-  // =======================================
+  // =========================================
+  // DELETE EXPENSE
+  // =========================================
 
-  async function remove(id) {
+  async function deleteExpense(id) {
+
+    if (busy) return;
+
+    if (
+      !sessionToken ||
+      getToken() !== sessionToken
+    ) {
+      return onExit();
+    }
+
     setAction("delete");
 
     setNotice("");
 
     try {
+
+      // Backend verifies expense ownership
+
       await api(`/expenses/${id}`, {
         method: "DELETE",
-        userId: user.id,
       });
 
-      // Remove deleted expense from state
-      setExpenses((previous) =>
-        previous.filter(
-          (expense) => expense.id !== id
-        )
+      // Remove deleted expense from UI
+
+      setExpenses((rows) =>
+        rows.filter((row) => row.id !== id)
       );
 
-      setNotice("Expense deleted successfully.");
+      setNotice(
+        "Expense deleted."
+      );
 
     } catch (err) {
+
+      // Authentication expired
+
       if (err.status === 401) {
-        onExit();
-
-        return;
+        return onExit();
       }
 
-      // Handle an already deleted expense
-      if (
-        err.status === 404 &&
-        err.message === "Expense not found."
-      ) {
-        setExpenses((previous) =>
-          previous.filter(
-            (expense) => expense.id !== id
-          )
-        );
+      // Display other errors in confirmation dialog
 
-        setNotice(
-          "This expense was already removed."
-        );
-
-        return;
+      if (err.status !== 404) {
+        throw err;
       }
 
-      throw err;
+      // Expense no longer available
+
+      setExpenses((rows) =>
+        rows.filter((row) => row.id !== id)
+      );
+
+      setNotice(
+        "This expense is no longer available."
+      );
 
     } finally {
+
       setAction("");
     }
   }
 
-  // =======================================
-  // LOGOUT API
-  // =======================================
+  // =========================================
+  // LOGOUT
+  // =========================================
 
   async function logout() {
+
+    if (busy) return;
+
+    if (getToken() !== sessionToken) {
+      return onExit();
+    }
+
     setAction("logout");
 
-    setError("");
-
     try {
+
       await api("/auth/logout", {
         method: "POST",
         body: {},
       });
 
+    } catch {
+
+      // Continue local logout even when
+      // the backend is unavailable.
+
+    } finally {
+
+      // Remove the current JWT
+
+      if (getToken() === sessionToken) {
+        clearToken();
+      }
+
+      // Return to login page
+
       onExit();
-
-    } catch (err) {
-      setError(
-        "Could not log out. " + err.message
-      );
-
-      setAction("");
     }
   }
 
-  // =======================================
+  // =========================================
   // DASHBOARD USER INTERFACE
-  // =======================================
+  // =========================================
 
   return (
     <div className="pf-ledger">
 
-      {/* Navigation bar */}
+      {/* NAVIGATION BAR */}
 
       <header className="pf-bar">
+
         <div className="pf-wrap">
 
-          {/* PocketFlow logo */}
-
           {logo}
-
-          {/* User profile */}
 
           <span
             className="pf-avatar"
@@ -598,12 +583,10 @@ export default function Expenses({
             {user.name}
           </span>
 
-          {/* Logout button */}
-
           <button
             type="button"
             onClick={logout}
-            disabled={Boolean(action)}
+            disabled={busy}
           >
             <LogOut
               size={16}
@@ -611,114 +594,266 @@ export default function Expenses({
             />
 
             {action === "logout"
-              ? "Logging out..."
+              ? "Logging out…"
               : "Log out"}
+
           </button>
 
         </div>
+
       </header>
 
-      {/* Main dashboard */}
+      {/* MAIN CONTENT */}
 
       <main className="pf-wrap">
 
-        {/* Page heading */}
+        {/* PAGE HEADING */}
 
         <div className="pf-heading">
+
           <h1>Daily expenses</h1>
 
           <p>
+
             <CalendarDays
               size={16}
               aria-hidden="true"
             />
 
             {calendar.format(today)}
+
           </p>
+
         </div>
 
-        {/* General error messages */}
-
-        {error && (
-          <p
-            className="pf-error"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
-
-        {/* Loading state */}
+        {/* LOADING STATE */}
 
         {status === "loading" && (
+
           <p role="status">
-            Loading your expenses...
+            Loading your expenses…
           </p>
+
         )}
 
-        {/* Failed request state */}
+        {/* ERROR STATE */}
 
         {status === "failed" && (
-          <button
-            type="button"
-            className="pf-retry"
-            onClick={() => window.location.reload()}
-          >
-            Try again
-          </button>
+
+          <>
+
+            <p
+              className="pf-error"
+              role="alert"
+            >
+              {error}
+            </p>
+
+            <button
+              className="pf-retry"
+              onClick={() =>
+                window.location.reload()
+              }
+            >
+              Try again
+            </button>
+
+          </>
+
         )}
 
-        {/* Successfully loaded dashboard */}
+        {/* DASHBOARD CONTENT */}
 
         {status === "ready" && (
+
           <>
-            {/* Spending summary */}
+
+            {/* SUMMARY CARD */}
 
             <Summary
               expenses={expenses}
               today={today}
             />
 
-            {/* Dashboard grid */}
-
             <div className="pf-grid">
 
-              {/* Left side - Expense form */}
+              {/* ADD EXPENSE FORM */}
 
-              <ExpenseForm
-                categories={categories}
-                onSave={save}
-                busy={Boolean(action)}
-                saving={action === "save"}
-              />
+              <form
+                className="pf-card pf-form"
+                onSubmit={addExpense}
+                onInput={() => setError("")}
+              >
 
-              {/* Right side - Expense history */}
+                <h2>
+
+                  <Wallet
+                    size={21}
+                    aria-hidden="true"
+                  />
+
+                  New expense
+
+                </h2>
+
+                {/* AMOUNT */}
+
+                <label htmlFor="amount">
+                  Amount
+                </label>
+
+                <div className="pf-field pf-amount">
+
+                  <span aria-hidden="true">
+                    ₹
+                  </span>
+
+                  <input
+                    id="amount"
+                    name="amount"
+                    type="number"
+                    min="0.01"
+                    max="999999999.99"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    required
+                    readOnly={busy}
+                  />
+
+                  <small>INR</small>
+
+                </div>
+
+                {/* DESCRIPTION */}
+
+                <label htmlFor="description">
+                  Description
+                </label>
+
+                <div className="pf-field">
+
+                  <input
+                    id="description"
+                    name="description"
+                    type="text"
+                    maxLength={160}
+                    placeholder="What did you spend on?"
+                    required
+                    readOnly={busy}
+                  />
+
+                </div>
+
+                {/* CATEGORY */}
+
+                <label htmlFor="category">
+                  Category
+                </label>
+
+                <div className="pf-field pf-select">
+
+                  <select
+                    id="category"
+                    name="category"
+                    defaultValue=""
+                    required
+                    disabled={busy}
+                  >
+
+                    <option
+                      value=""
+                      disabled
+                    >
+                      Choose a category
+                    </option>
+
+                    {categories.map((name) => (
+
+                      <option
+                        key={name}
+                        value={name}
+                      >
+                        {name}
+                      </option>
+
+                    ))}
+
+                  </select>
+
+                  <ChevronDown
+                    size={17}
+                    aria-hidden="true"
+                  />
+
+                </div>
+
+                {/* FORM ERROR */}
+
+                {error && (
+
+                  <p
+                    className="pf-error"
+                    role="alert"
+                  >
+                    {error}
+                  </p>
+
+                )}
+
+                {/* ADD EXPENSE BUTTON */}
+
+                <button
+                  className="pf-add"
+                  type="submit"
+                  disabled={busy}
+                >
+
+                  <Plus
+                    size={19}
+                    aria-hidden="true"
+                  />
+
+                  {action === "save"
+                    ? "Saving…"
+                    : "Add expense"}
+
+                </button>
+
+              </form>
+
+              {/* FULL WIDTH EXPENSE HISTORY */}
 
               <ExpenseHistory
                 expenses={expenses}
                 categories={categories}
                 filter={filter}
                 setFilter={setFilter}
-                onDelete={remove}
-                busy={Boolean(action)}
+                onDelete={deleteExpense}
+                busy={busy}
                 money={money}
                 today={today}
               />
 
             </div>
+
           </>
+
         )}
+
       </main>
 
-      {/* Success notification */}
+      {/* SUCCESS NOTIFICATION */}
 
       {notice && (
+
         <div
           className="pf-toast"
           role="status"
         >
           {notice}
         </div>
+
       )}
 
     </div>

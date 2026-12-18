@@ -9,12 +9,14 @@ const {
 
 const {
   requireUser,
-  logout,
-} = require("../middleware/session");
+} = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Rate limiting configuration
+// =========================================
+// RATE LIMITING
+// =========================================
+
 function createLimit() {
   return rateLimit({
     windowMs: 60 * 1000,
@@ -23,25 +25,66 @@ function createLimit() {
     legacyHeaders: false,
 
     message: {
-      message: "Too many attempts. Try again in a minute.",
+      message:
+        "Too many attempts. Please try again in a minute.",
     },
   });
 }
 
-// Signup route
-router.post("/signup", createLimit(), signup);
+// =========================================
+// SIGNUP ROUTE
+// =========================================
 
-// Login route
-router.post("/login", createLimit(), login);
+router.post(
+  "/signup",
+  createLimit(),
+  signup
+);
 
-// Get currently authenticated user
+// =========================================
+// LOGIN ROUTE
+// =========================================
+
+router.post(
+  "/login",
+  createLimit(),
+  login
+);
+
+// =========================================
+// GET AUTHENTICATED USER
+// =========================================
+
 router.get("/me", requireUser, (req, res) => {
   return res.status(200).json({
-    user: req.user,
+    message: "User authenticated successfully",
+
+    user: {
+      id: req.user.id,
+      name: req.user.name,
+      email: req.user.email,
+    },
   });
 });
 
-// Logout route
-router.post("/logout", logout);
+// =========================================
+// LOGOUT ROUTE
+// =========================================
+
+router.post("/logout", (req, res) => {
+  // Clear any remaining legacy session cookie
+  res.clearCookie("pf_session", {
+    path: "/api",
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+  });
+
+  return res.status(204).end();
+});
+
+// =========================================
+// EXPORT ROUTER
+// =========================================
 
 module.exports = router;

@@ -4,26 +4,31 @@ const cors = require("cors");
 // Database configuration
 const db = require("./src/config/database");
 
-// Models
+// Database models
 const User = require("./src/models/User");
-const Session = require("./src/models/Session");
 const Expense = require("./src/models/Expense");
 
-// Routes
+// Application routes
 const authRoutes = require("./src/routes/authRoutes");
 const expenseRoutes = require("./src/routes/expenseRoutes");
 
-// Middleware
+// Centralized error handler
 const errorHandler = require("./src/middleware/errorHandler");
+
+// =========================================
+// APPLICATION CONFIGURATION
+// =========================================
 
 const app = express();
 
 const PORT = Number(process.env.PORT || 3001);
 
-// Disable Express identification header
 app.disable("x-powered-by");
 
-// Allowed frontend origins
+// =========================================
+// CORS CONFIGURATION
+// =========================================
+
 const allowedOrigins = [
   "http://localhost:5174",
   "http://127.0.0.1:5174",
@@ -31,15 +36,32 @@ const allowedOrigins = [
   "http://127.0.0.1:4173",
 ];
 
-// CORS configuration
 app.use(
   cors({
     origin: allowedOrigins,
-    credentials: true,
+
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS",
+    ],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Accept",
+      "X-PocketFlow-User",
+    ],
   })
 );
 
-// API request protection
+// =========================================
+// REQUEST PROTECTION
+// =========================================
+
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
 
@@ -64,49 +86,83 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
-// Parse incoming JSON data
+// =========================================
+// BODY PARSER
+// =========================================
+
 app.use(express.json({ limit: "8kb" }));
 
-// Authentication routes
+// =========================================
+// HEALTH CHECK
+// =========================================
+
+app.get("/api/health", (req, res) => {
+  return res.status(200).json({
+    success: true,
+    message: "PocketFlow API is running",
+    authentication: "JWT",
+  });
+});
+
+// =========================================
+// APPLICATION ROUTES
+// =========================================
+
 app.use("/api/auth", authRoutes);
 
-// Expense routes
 app.use("/api/expenses", expenseRoutes);
 
-// Handle unknown routes
+// =========================================
+// UNKNOWN ROUTES
+// =========================================
+
 app.use((req, res) => {
   return res.status(404).json({
     message: "Route not found.",
   });
 });
 
-// Centralized error handling
+// =========================================
+// GLOBAL ERROR HANDLER
+// =========================================
+
 app.use(errorHandler);
 
-// Start application
+// =========================================
+// DATABASE AND SERVER STARTUP
+// =========================================
+
 async function startServer() {
   // Verify database connection
   await db.authenticate();
 
   console.log("MySQL connected successfully");
 
-  // Create missing database tables
+  // Synchronize database tables
   await User.sync();
-  await Session.sync();
+
   await Expense.sync();
 
-  console.log("Database tables synchronized successfully");
+  console.log(
+    "Database tables synchronized successfully"
+  );
 
   // Start Express server
   app.listen(PORT, "127.0.0.1", (error) => {
     if (error) {
-      console.error("Server startup failed:", error.code);
+      console.error(
+        "Server startup failed:",
+        error.code
+      );
+
       process.exit(1);
     }
 
     console.log(
       `PocketFlow API running at http://127.0.0.1:${PORT}`
     );
+
+    console.log("JWT authentication enabled");
   });
 }
 

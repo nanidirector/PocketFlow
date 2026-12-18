@@ -1,13 +1,46 @@
+export const TOKEN_KEY = "pocketflow_access_token";
+
+// Retrieve JWT
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+// Store JWT after successful login
+export function saveToken(token) {
+  console.log("JWT received:", Boolean(token));
+
+  if (typeof token !== "string" || !token.trim()) {
+    throw new Error("Invalid authentication token.");
+  }
+
+  localStorage.setItem(TOKEN_KEY, token);
+
+  console.log(
+    "JWT saved successfully:",
+    Boolean(localStorage.getItem(TOKEN_KEY))
+  );
+}
+// Remove JWT during logout
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+// Public API endpoints
+const publicRoutes = new Set([
+  "/auth/login",
+  "/auth/signup",
+  "/health",
+]);
+
+// Centralized API request handler
 export async function api(
   path,
   {
     method = "GET",
     body,
-    userId,
     signal,
   } = {}
 ) {
-  // Default request headers
   const headers = {
     Accept: "application/json",
   };
@@ -17,22 +50,36 @@ export async function api(
     headers["Content-Type"] = "application/json";
   }
 
-  // Detect account changes between browser tabs
-  if (userId) {
-    headers["X-PocketFlow-User"] = String(userId);
-  }
+  // Attach JWT to protected requests
+  const token = publicRoutes.has(path)
+    ? null
+    : getToken();
 
-  // Set request timeout to 15 seconds
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  console.log("API Request:", path);
+console.log("JWT available:", Boolean(token));
+console.log(
+  "Authorization attached:",
+  Boolean(headers.Authorization)
+);
+
+  // Request timeout
   const timeout = AbortSignal.timeout(15000);
 
   let response;
 
   try {
-    response = await fetch("/api" + path, {
+    response = await fetch(`/api${path}`, {
       method,
       headers,
       credentials: "same-origin",
-      body: JSON.stringify(body),
+
+      body:
+        body !== undefined
+          ? JSON.stringify(body)
+          : undefined,
 
       signal: signal
         ? AbortSignal.any([signal, timeout])
@@ -43,23 +90,41 @@ export async function api(
       throw error;
     }
 
+    if (error.name === "TimeoutError") {
+      throw new Error(
+        "Request timed out. Please try again."
+      );
+    }
+
     throw new Error(
-      "Cannot reach the server. Please refresh and try again."
+      "Cannot reach the server. Please try again."
     );
   }
 
-  // Handle successful requests with no response body
+  // Handle successful responses without content
   if (response.status === 204) {
     return null;
   }
 
-  // Convert JSON response into a JavaScript object
-  const data = await response.json().catch(() => null);
+  // Read backend response
+  const data = await response
+    .json()
+    .catch(() => null);
 
-  // Handle unsuccessful API responses
-  if (!response.ok || !data) {
+  // Remove expired or invalid JWT
+  if (
+    response.status === 401 &&
+    token &&
+    getToken() === token
+  ) {
+    clearToken();
+  }
+
+  // Handle unsuccessful responses
+  if (!response.ok) {
     const error = new Error(
-      data?.message || "Something went wrong. Please try again."
+      data?.message ||
+        "Something went wrong. Please try again."
     );
 
     error.status = response.status;
@@ -67,6 +132,9 @@ export async function api(
     throw error;
   }
 
-  // Return successful response
+  if (!data) {
+    throw new Error("Invalid server response.");
+  }
+
   return data;
 }

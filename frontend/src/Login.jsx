@@ -8,24 +8,26 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-import { api } from "./api.js";
+import { api, saveToken, getToken } from "./api.js";
 
 export default function Login({ onSignup, onLogin }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [error, setError] = useState({});
-  const [success, setSuccess] = useState(false);
 
+  // Handle login form submission
   async function handleSubmit(event) {
     event.preventDefault();
 
     if (loading) return;
 
     const form = event.currentTarget;
+
+    const emailInput = form.elements.namedItem("email");
+    const passwordInput = form.elements.namedItem("password");
+
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
 
     // Display validation errors
     function showError(field, message) {
@@ -35,10 +37,7 @@ export default function Login({ onSignup, onLogin }) {
     }
 
     // Validate email
-    if (
-      !email.trim() ||
-      !form.elements.namedItem("email").validity.valid
-    ) {
+    if (!email || !emailInput.validity.valid) {
       return showError(
         "email",
         "Enter a valid email address."
@@ -56,42 +55,46 @@ export default function Login({ onSignup, onLogin }) {
     setLoading(true);
     setVisible(false);
     setError({});
-    setSuccess(false);
 
     try {
-      // Send login request
+      // Send login request to backend
       const data = await api("/auth/login", {
         method: "POST",
 
         body: {
-          email: email.trim(),
+          email,
           password,
         },
       });
 
-      // Verify backend response
-      if (!data?.user) {
-        throw new Error(
-          "Login failed. Please try again."
+      // Validate backend response
+      if (!data?.user || !data?.token) {
+        return showError(
+          "form",
+          "Login response is missing the user or JWT."
         );
       }
 
-      // Clear sensitive input
-      setPassword("");
+      // Save JWT before opening dashboard
+      saveToken(data.token);
 
-      setSuccess(true);
+      // Confirm JWT was stored successfully
+      if (getToken() !== data.token) {
+        return showError(
+          "form",
+          "Could not save your login. Check browser storage."
+        );
+      }
 
-      // Pass authenticated user to App.jsx
-      onLogin?.(data.user);
+      // Clear form
+      form.reset();
+
+      // Open expense dashboard
+      onLogin(data.user);
 
     } catch (err) {
-      if (err.status === 404) {
-        return showError(
-          "email",
-          "User not found. Please create an account."
-        );
-      }
 
+      // Incorrect password
       if (err.status === 401) {
         return showError(
           "password",
@@ -99,6 +102,18 @@ export default function Login({ onSignup, onLogin }) {
         );
       }
 
+      // User does not exist
+      if (
+        err.status === 404 &&
+        err.message === "User not found"
+      ) {
+        return showError(
+          "email",
+          "User not found. Sign up below."
+        );
+      }
+
+      // Too many login attempts
       if (err.status === 429) {
         return showError(
           "form",
@@ -106,9 +121,10 @@ export default function Login({ onSignup, onLogin }) {
         );
       }
 
+      // Other errors
       showError(
         "form",
-        err.message || "Something went wrong."
+        err.message || "Login failed. Please try again."
       );
 
     } finally {
@@ -128,9 +144,11 @@ export default function Login({ onSignup, onLogin }) {
         method="post"
         noValidate
         onSubmit={handleSubmit}
+        onChange={() => setError({})}
         aria-busy={loading}
       >
-        {/* Email Address */}
+
+        {/* Email field */}
 
         <label htmlFor="email">
           Email address
@@ -154,12 +172,6 @@ export default function Login({ onSignup, onLogin }) {
             type="email"
             autoComplete="username"
             placeholder="you@example.com"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              setError({});
-              setSuccess(false);
-            }}
             aria-invalid={Boolean(error.email)}
             aria-describedby="email-help"
             readOnly={loading}
@@ -168,14 +180,14 @@ export default function Login({ onSignup, onLogin }) {
         </div>
 
         <p
-          className="help error"
           id="email-help"
+          className="help error"
           aria-live="polite"
         >
           {error.email}
         </p>
 
-        {/* Password */}
+        {/* Password field */}
 
         <label htmlFor="password">
           Password
@@ -199,12 +211,6 @@ export default function Login({ onSignup, onLogin }) {
             type={visible ? "text" : "password"}
             autoComplete="current-password"
             placeholder="Enter your password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              setError({});
-              setSuccess(false);
-            }}
             aria-invalid={Boolean(error.password)}
             aria-describedby="password-help"
             readOnly={loading}
@@ -212,17 +218,17 @@ export default function Login({ onSignup, onLogin }) {
           />
 
           <button
-            className="toggle"
             type="button"
+            className="toggle"
             disabled={loading}
             aria-label={
               visible
                 ? "Hide password"
                 : "Show password"
             }
-            onClick={() => {
-              setVisible((previous) => !previous);
-            }}
+            onClick={() =>
+              setVisible((value) => !value)
+            }
           >
             {visible ? (
               <EyeOff size={20} />
@@ -233,21 +239,21 @@ export default function Login({ onSignup, onLogin }) {
         </div>
 
         <p
-          className="help error"
           id="password-help"
+          className="help error"
           aria-live="polite"
         >
           {error.password}
         </p>
 
-        {/* Login Button */}
+        {/* Login button */}
 
         <button
-          className="primary"
           type="submit"
+          className="primary"
           disabled={loading}
         >
-          {loading ? "Logging in..." : "Log in"}
+          {loading ? "Logging in…" : "Log in"}
 
           {!loading && (
             <ArrowRight
@@ -257,38 +263,20 @@ export default function Login({ onSignup, onLogin }) {
           )}
         </button>
 
-        {/* Server Error */}
+        {/* Server errors */}
 
         {error.form && (
-          <p
-            className="help error"
-            role="alert"
-          >
+          <p className="help error" role="alert">
             {error.form}
           </p>
         )}
 
-        {/* Success Message */}
-
-        {success && (
-          <p
-            role="status"
-            style={{
-              color: "var(--green)",
-              marginTop: "16px",
-              textAlign: "center",
-              fontWeight: 700,
-            }}
-          >
-            Login successful!
-          </p>
-        )}
       </form>
 
-      {/* Signup Navigation */}
+      {/* Signup navigation */}
 
       <p className="note">
-        New to PocketFlow?{" "}
+        New to PocketFlow?
 
         <button
           type="button"

@@ -10,7 +10,7 @@ import Login from "./Login.jsx";
 import Signup from "./Signup.jsx";
 import Expenses from "./Expenses.jsx";
 
-import { api } from "./api.js";
+import { api, getToken } from "./api.js";
 
 // =========================================
 // SAVINGS GOAL EXAMPLE
@@ -53,46 +53,55 @@ export default function App() {
   // =======================================
 
   useEffect(() => {
-    const controller = new AbortController();
+  const controller = new AbortController();
 
-    async function restoreSession() {
-      try {
-        const data = await api("/auth/me", {
-          signal: controller.signal,
-        });
+  async function restoreSession() {
+    try {
+      // Check whether JWT exists
+      const token = getToken();
 
-        if (controller.signal.aborted) return;
-
-        if (!data?.user) {
-          throw new Error("Invalid session response.");
-        }
-
-        setUser(data.user);
-
+      if (!token) {
+        setUser(null);
         setStatus("ready");
-
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        // No active session
-        if (error.status === 401) {
-          setUser(null);
-          setStatus("ready");
-
-          return;
-        }
-
-        // Backend connection or API error
-        setStatus("offline");
+        return;
       }
+
+      // Verify JWT through the backend
+      const data = await api("/auth/me", {
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      if (!data?.user) {
+        throw new Error("Invalid authentication response.");
+      }
+
+      // Restore authenticated user
+      setUser(data.user);
+      setStatus("ready");
+
+    } catch (error) {
+      if (controller.signal.aborted) return;
+
+      // Invalid or expired JWT
+      if (error.status === 401) {
+        setUser(null);
+        setStatus("ready");
+        return;
+      }
+
+      // Backend unavailable
+      setStatus("offline");
     }
+  }
 
-    restoreSession();
+  restoreSession();
 
-    return () => {
-      controller.abort();
-    };
-  }, []);
+  return () => {
+    controller.abort();
+  };
+}, []);
 
   // =======================================
   // UPDATE BROWSER TAB TITLE

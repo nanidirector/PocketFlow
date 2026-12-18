@@ -8,10 +8,13 @@ const {
 } = require("../services/passwordService");
 
 const {
-  createSession,
-} = require("../middleware/session");
+  generateAccessToken,
+} = require("../services/tokenService");
 
-// Validate email and password
+// =========================================
+// VALIDATE USER CREDENTIALS
+// =========================================
+
 function readCredentials(body) {
   const email =
     typeof body?.email === "string"
@@ -24,14 +27,20 @@ function readCredentials(body) {
     return null;
   }
 
-  if (typeof password !== "string" || !password.trim()) {
+  if (
+    typeof password !== "string" ||
+    !password.trim()
+  ) {
     return null;
   }
 
   return { email, password };
 }
 
-// Signup Controller
+// =========================================
+// SIGNUP CONTROLLER
+// =========================================
+
 async function signup(req, res) {
   const name =
     typeof req.body?.name === "string"
@@ -40,6 +49,7 @@ async function signup(req, res) {
 
   const credentials = readCredentials(req.body);
 
+  // Validate user input
   if (!name || name.length > 100 || !credentials) {
     return res.status(400).json({
       message: "Check your name, email and password.",
@@ -48,14 +58,17 @@ async function signup(req, res) {
 
   const { email, password } = credentials;
 
+  // Validate password length
   if ([...password].length < 15) {
     return res.status(400).json({
       message: "Use at least 15 characters.",
     });
   }
 
+  // Hash password using Argon2
   const passwordHash = await hashPassword(password);
 
+  // Store user in database
   await User.create({
     name,
     email,
@@ -67,10 +80,14 @@ async function signup(req, res) {
   });
 }
 
-// Login Controller
+// =========================================
+// LOGIN CONTROLLER
+// =========================================
+
 async function login(req, res) {
   const credentials = readCredentials(req.body);
 
+  // Validate email and password
   if (!credentials) {
     return res.status(400).json({
       message: "Enter a valid email and password.",
@@ -79,34 +96,39 @@ async function login(req, res) {
 
   const { email, password } = credentials;
 
-  // Check whether the user exists
+  // Find user in database
   const user = await User.scope("forLogin").findOne({
     where: { email },
   });
 
+  // Handle unregistered user
   if (!user) {
     return res.status(404).json({
       message: "User not found",
     });
   }
 
-  // Verify the password
+  // Verify password using Argon2
   const matches = await verifyPassword(
     user.passwordHash,
     password
   );
 
+  // Handle incorrect password
   if (!matches) {
     return res.status(401).json({
       message: "User not authorized",
     });
   }
 
-  // Create a session after successful verification
-  await createSession(req, res, user.id);
+  // Generate JWT access token
+  const token = generateAccessToken(user);
 
+  // Send token and public user details
   return res.status(200).json({
     message: "User login successful",
+
+    token,
 
     user: {
       id: user.id,
@@ -115,6 +137,10 @@ async function login(req, res) {
     },
   });
 }
+
+// =========================================
+// EXPORT CONTROLLERS
+// =========================================
 
 module.exports = {
   signup,

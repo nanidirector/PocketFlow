@@ -1,8 +1,17 @@
-const { QueryTypes } = require("sequelize");
-const db = require("../config/database");
+const { fn, col } = require("sequelize");
+
+const User = require("../models/User");
+
+const Expense = require("../models/Expense");
+
+// ==========================================
+// GET OPTIMIZED LEADERBOARD
+// ==========================================
 
 async function getLeaderboard(req, res) {
-  // Check the current membership from MySQL.
+
+  // Check premium membership.
+
   if (
     req.user.isPremium !== true &&
     req.user.isPremium !== 1
@@ -12,52 +21,107 @@ async function getLeaderboard(req, res) {
     });
   }
 
-  // Calculate every user's total expenses.
-  const rows = await db.query(
-    `
-    SELECT
-      u.id,
-      u.name,
-      COALESCE(SUM(e.amount), 0) AS totalExpense
+  // ==========================================
+  // SINGLE AGGREGATE DATABASE QUERY
+  // ==========================================
 
-    FROM users AS u
+  const rows = await User.findAll({
 
-    LEFT JOIN expenses AS e
-      ON e.userId = u.id
+    // Fetch only the required columns.
 
-    GROUP BY
-      u.id,
-      u.name
+    attributes: [
+      "id",
+      "name",
 
-    ORDER BY
-      totalExpense DESC,
-      u.id ASC
-    `,
-    {
-      type: QueryTypes.SELECT,
-    }
-  );
+      [
+        fn(
+          "COALESCE",
+          fn("SUM", col("Expenses.amount")),
+          0
+        ),
 
-  // Assign rankings.
+        "totalExpense",
+      ],
+    ],
+
+    // Join the expenses table.
+
+    include: [
+      {
+        model: Expense,
+
+        attributes: [],
+
+        required: false,
+      },
+    ],
+
+    // Group expenses belonging to each user.
+
+    group: [
+      "User.id",
+      "User.name",
+    ],
+
+    // Highest spending first.
+
+    order: [
+      [col("totalExpense"), "DESC"],
+      ["id", "ASC"],
+    ],
+
+    // Return plain JavaScript objects.
+
+    raw: true,
+
+    // Measure database query execution time.
+
+    benchmark: true,
+
+    logging:
+      process.env.LOG_LEADERBOARD_SQL === "1"
+        ? (sql, ms) => {
+            console.log(
+              `[Leaderboard ${ms} ms] ${sql}`
+            );
+          }
+        : false,
+  });
+
+  // ==========================================
+  // ASSIGN USER RANKINGS
+  // ==========================================
+
   let rank = 0;
 
   const leaderboard = rows.map((row, index) => {
+
+    // Users with equal expenses share a rank.
+
     if (
       index === 0 ||
-      row.totalExpense !== rows[index - 1].totalExpense
+      row.totalExpense !==
+        rows[index - 1].totalExpense
     ) {
       rank = index + 1;
     }
 
     return {
       rank,
+
       name: row.name,
+
       totalExpense: row.totalExpense,
+
       isYou: row.id === req.user.id,
     };
   });
 
-  return res.status(200).json({
+  // ==========================================
+  // SEND RESPONSE TO FRONTEND
+  // ==========================================
+
+  return res.json({
     leaderboard,
   });
 }

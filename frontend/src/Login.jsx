@@ -6,26 +6,20 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  CircleCheck,
 } from "lucide-react";
 
-// Backend login API
-const loginUrl = "http://127.0.0.1:3001/api/auth/login";
+import { api } from "./api.js";
 
-export default function Login({ onSignup }) {
-  // Form states
+export default function Login({ onSignup, onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // UI states
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Error and user states
   const [error, setError] = useState({});
-  const [user, setUser] = useState(null);
+  const [success, setSuccess] = useState(false);
 
-  // Handle login submission
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -33,16 +27,14 @@ export default function Login({ onSignup }) {
 
     const form = event.currentTarget;
 
-    // Display field-specific errors
+    // Display validation errors
     function showError(field, message) {
-      setError({
-        [field]: message,
-      });
+      setError({ [field]: message });
 
       form.elements.namedItem(field)?.focus();
     }
 
-    // Email validation
+    // Validate email
     if (
       !email.trim() ||
       !form.elements.namedItem("email").validity.valid
@@ -53,7 +45,7 @@ export default function Login({ onSignup }) {
       );
     }
 
-    // Password validation
+    // Validate password
     if (!password.trim()) {
       return showError(
         "password",
@@ -61,108 +53,69 @@ export default function Login({ onSignup }) {
       );
     }
 
-    // Create login credentials object
-    const credentials = {
-      email: email.trim(),
-      password: password,
-    };
-
+    setLoading(true);
     setVisible(false);
     setError({});
-    setLoading(true);
+    setSuccess(false);
 
     try {
-      // Send POST request to backend
-      const response = await fetch(loginUrl, {
+      // Send login request
+      const data = await api("/auth/login", {
         method: "POST",
 
-        headers: {
-          "Content-Type": "application/json",
+        body: {
+          email: email.trim(),
+          password,
         },
-
-        body: JSON.stringify(credentials),
-
-        signal: AbortSignal.timeout(15000),
       });
 
-      // Convert backend response into JavaScript object
-      const data = await response
-        .json()
-        .catch(() => null);
-
-      // Handle unregistered user
-      if (
-        response.status === 404 &&
-        data?.message === "User not found"
-      ) {
-        return showError(
-          "email",
-          "User not found. Sign up below to create an account."
+      // Verify backend response
+      if (!data?.user) {
+        throw new Error(
+          "Login failed. Please try again."
         );
       }
 
-      // Handle incorrect password
-      if (response.status === 401) {
+      // Clear sensitive input
+      setPassword("");
+
+      setSuccess(true);
+
+      // Pass authenticated user to App.jsx
+      onLogin?.(data.user);
+
+    } catch (err) {
+      if (err.status === 404) {
+        return showError(
+          "email",
+          "User not found. Please create an account."
+        );
+      }
+
+      if (err.status === 401) {
         return showError(
           "password",
           "Incorrect password. Please try again."
         );
       }
 
-      // Handle remaining API errors
-      if (response.status !== 200 || !data?.user) {
+      if (err.status === 429) {
         return showError(
           "form",
-          data?.message ||
-            "Login failed. Please try again."
+          "Too many attempts. Please try again later."
         );
       }
 
-      // Successful login
-      setUser(data.user);
-
-      // Clear password
-      setPassword("");
-    } catch (err) {
-      // Handle network errors
       showError(
         "form",
-        err.name === "TimeoutError"
-          ? "Login timed out. Please try again."
-          : "Cannot reach the server. Please try again."
+        err.message || "Something went wrong."
       );
+
     } finally {
       setLoading(false);
     }
   }
 
-  // Successful login screen
-  if (user) {
-    return (
-      <div className="success">
-        <CircleCheck aria-hidden="true" />
-
-        <h1 style={{ overflowWrap: "anywhere" }}>
-          Welcome back, {user.name}!
-        </h1>
-
-        <p role="status">
-          Login successful.
-        </p>
-
-        <button
-          className="primary"
-          type="button"
-          autoFocus
-          onClick={() => setUser(null)}
-        >
-          Back to login
-        </button>
-      </div>
-    );
-  }
-
-  // Login page
   return (
     <>
       <h1>Welcome back</h1>
@@ -177,7 +130,7 @@ export default function Login({ onSignup }) {
         onSubmit={handleSubmit}
         aria-busy={loading}
       >
-        {/* Email field */}
+        {/* Email Address */}
 
         <label htmlFor="email">
           Email address
@@ -202,9 +155,10 @@ export default function Login({ onSignup }) {
             autoComplete="username"
             placeholder="you@example.com"
             value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
+            onChange={(event) => {
+              setEmail(event.target.value);
               setError({});
+              setSuccess(false);
             }}
             aria-invalid={Boolean(error.email)}
             aria-describedby="email-help"
@@ -221,7 +175,7 @@ export default function Login({ onSignup }) {
           {error.email}
         </p>
 
-        {/* Password field */}
+        {/* Password */}
 
         <label htmlFor="password">
           Password
@@ -246,17 +200,16 @@ export default function Login({ onSignup }) {
             autoComplete="current-password"
             placeholder="Enter your password"
             value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
+            onChange={(event) => {
+              setPassword(event.target.value);
               setError({});
+              setSuccess(false);
             }}
             aria-invalid={Boolean(error.password)}
             aria-describedby="password-help"
             readOnly={loading}
             required
           />
-
-          {/* Password visibility toggle */}
 
           <button
             className="toggle"
@@ -267,9 +220,9 @@ export default function Login({ onSignup }) {
                 ? "Hide password"
                 : "Show password"
             }
-            onClick={() =>
-              setVisible((previous) => !previous)
-            }
+            onClick={() => {
+              setVisible((previous) => !previous);
+            }}
           >
             {visible ? (
               <EyeOff size={20} />
@@ -287,14 +240,14 @@ export default function Login({ onSignup }) {
           {error.password}
         </p>
 
-        {/* Login button */}
+        {/* Login Button */}
 
         <button
           className="primary"
           type="submit"
           disabled={loading}
         >
-          {loading ? "Logging in…" : "Log in"}
+          {loading ? "Logging in..." : "Log in"}
 
           {!loading && (
             <ArrowRight
@@ -304,7 +257,7 @@ export default function Login({ onSignup }) {
           )}
         </button>
 
-        {/* Server errors */}
+        {/* Server Error */}
 
         {error.form && (
           <p
@@ -314,12 +267,28 @@ export default function Login({ onSignup }) {
             {error.form}
           </p>
         )}
+
+        {/* Success Message */}
+
+        {success && (
+          <p
+            role="status"
+            style={{
+              color: "var(--green)",
+              marginTop: "16px",
+              textAlign: "center",
+              fontWeight: 700,
+            }}
+          >
+            Login successful!
+          </p>
+        )}
       </form>
 
-      {/* Navigation to signup page */}
+      {/* Signup Navigation */}
 
       <p className="note">
-        New to PocketFlow?
+        New to PocketFlow?{" "}
 
         <button
           type="button"

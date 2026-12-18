@@ -11,8 +11,7 @@ import {
 } from "lucide-react";
 
 // Backend signup API
-const signupUrl = "http://127.0.0.1:3001/api/auth/signup";
-
+import { api } from "./api.js";
 // Initial form values
 const emptyForm = {
   name: "",
@@ -147,90 +146,85 @@ export default function Signup({ onLogin }) {
 
   // Handle signup submission
   async function handleSubmit(event) {
-    event.preventDefault();
+  event.preventDefault();
 
-    if (loading) return;
+  if (loading) return;
 
-    const form = event.currentTarget;
+  const form = event.currentTarget;
 
-    setTouched({
-      name: true,
-      email: true,
-      password: true,
+  setTouched({
+    name: true,
+    email: true,
+    password: true,
+  });
+
+  // Check validation errors
+  const firstInvalid = fields.find(
+    (field) => errors[field.name]
+  );
+
+  if (firstInvalid) {
+    form.elements
+      .namedItem(firstInvalid.name)
+      .focus();
+
+    return;
+  }
+
+  setLoading(true);
+  setFormError("");
+  setEmailError("");
+  setShowPassword(false);
+  setCapsLock(false);
+
+  try {
+    // Send signup request
+    await api("/auth/signup", {
+      method: "POST",
+
+      body: {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      },
     });
 
-    // Check validation errors
-    const firstInvalid = fields.find(
-      (field) => errors[field.name]
-    );
+    // Reset form after successful signup
+    setFormData(emptyForm);
+    setTouched({});
+    setCreated(true);
 
-    if (firstInvalid) {
+  } catch (error) {
+    // Handle duplicate users
+    if (error.status === 409) {
+      setEmailError("User already exists");
+
       form.elements
-        .namedItem(firstInvalid.name)
+        .namedItem("email")
         .focus();
 
       return;
     }
 
-    setLoading(true);
-    setFormError("");
-    setShowPassword(false);
-    setCapsLock(false);
-
-    try {
-      // Send signup request
-      const response = await fetch(signupUrl, {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-        },
-
-        body: JSON.stringify(formData),
-
-        signal: AbortSignal.timeout(15000),
-      });
-
-      // Handle duplicate email
-      if (response.status === 409) {
-        setEmailError("User already exists");
-
-        form.elements
-          .namedItem("email")
-          .focus();
-
-        return;
-      }
-
-      // Handle other errors
-      if (response.status !== 201) {
-        const data = await response
-          .json()
-          .catch(() => null);
-
-        setFormError(
-          data?.message ||
-            "Could not create account. Please try again."
-        );
-
-        return;
-      }
-
-      // Successful registration
-      setFormData(emptyForm);
-      setTouched({});
-      setCreated(true);
-    } catch (error) {
+    // Handle rate limiting
+    if (error.status === 429) {
       setFormError(
-        error.name === "TimeoutError"
-          ? "Signup timed out. Please try again."
-          : "Cannot reach the server. Please try again."
+        "Too many attempts. Please try again later."
       );
-    } finally {
-      setLoading(false);
-    }
-  }
 
+      return;
+    }
+
+    // Handle remaining errors
+    setFormError(
+      error.message ||
+      "Could not create account. Please try again."
+    );
+
+  } finally {
+    setLoading(false);
+  }
+}
   // Successful registration screen
   if (created) {
     return (

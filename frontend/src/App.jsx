@@ -1,41 +1,183 @@
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
 import { Plane } from "lucide-react";
 
 import Login from "./Login.jsx";
 import Signup from "./Signup.jsx";
+import Expenses from "./Expenses.jsx";
 
-// Sample savings goal
+import { api } from "./api.js";
+
+// =========================================
+// SAVINGS GOAL EXAMPLE
+// =========================================
+
 const trip = {
   name: "Japan trip",
   saved: 64000,
   target: 80000,
 };
 
-// Indian currency formatter
 const rupees = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
   maximumFractionDigits: 0,
 });
 
-// Main application component
+// =========================================
+// MAIN APPLICATION
+// =========================================
+
 export default function App() {
-  // Controls which page is displayed
+  // Switch between login and signup
   const [signup, setSignup] = useState(false);
 
-  // Update browser tab title
+  // Store authenticated user
+  const [user, setUser] = useState(null);
+
+  // Track authentication status
+  const [status, setStatus] = useState("checking");
+
+  // Handle logout or expired session
+  const exit = useCallback(() => {
+    setUser(null);
+    setSignup(false);
+  }, []);
+
+  // =======================================
+  // RESTORE SESSION ON PAGE REFRESH
+  // =======================================
+
   useEffect(() => {
-    document.title = signup
-      ? "Sign up | PocketFlow"
-      : "Log in | PocketFlow";
-  }, [signup]);
+    const controller = new AbortController();
+
+    async function restoreSession() {
+      try {
+        const data = await api("/auth/me", {
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+
+        if (!data?.user) {
+          throw new Error("Invalid session response.");
+        }
+
+        setUser(data.user);
+
+        setStatus("ready");
+
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        // No active session
+        if (error.status === 401) {
+          setUser(null);
+          setStatus("ready");
+
+          return;
+        }
+
+        // Backend connection or API error
+        setStatus("offline");
+      }
+    }
+
+    restoreSession();
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  // =======================================
+  // UPDATE BROWSER TAB TITLE
+  // =======================================
+
+  useEffect(() => {
+    const title = user
+      ? "Daily expenses"
+      : signup
+      ? "Sign up"
+      : "Log in";
+
+    document.title = `${title} | PocketFlow`;
+
+  }, [user, signup]);
+
+  // =======================================
+  // SESSION LOADING SCREEN
+  // =======================================
+
+  if (status === "checking") {
+    return (
+      <main className="pf-loading">
+
+        <Brand compact />
+
+        <p role="status">
+          Checking your session...
+        </p>
+
+      </main>
+    );
+  }
+
+  // =======================================
+  // SERVER ERROR SCREEN
+  // =======================================
+
+  if (status === "offline") {
+    return (
+      <main className="pf-loading">
+
+        <Brand compact />
+
+        <h2>Unable to connect</h2>
+
+        <p role="alert">
+          Could not connect to PocketFlow.
+          Please verify that the backend is running.
+        </p>
+
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+        >
+          Try again
+        </button>
+
+      </main>
+    );
+  }
+
+  // =======================================
+  // AUTHENTICATED EXPENSE DASHBOARD
+  // =======================================
+
+  if (user) {
+    return (
+      <Expenses
+        user={user}
+        logo={<Brand compact />}
+        onExit={exit}
+      />
+    );
+  }
+
+  // =======================================
+  // LOGIN AND SIGNUP PAGES
+  // =======================================
 
   return (
     <main className="page">
-      {/* PocketFlow branding */}
+
       <Brand />
 
-      {/* Landscape illustration */}
       <aside
         className="horizon"
         aria-label="Example savings goal"
@@ -55,7 +197,6 @@ export default function App() {
         <SavingsGoal goal={trip} />
       </aside>
 
-      {/* Login and signup navigation */}
       <section
         className="panel"
         aria-label={signup ? "Sign up" : "Log in"}
@@ -67,17 +208,24 @@ export default function App() {
         ) : (
           <Login
             onSignup={() => setSignup(true)}
+            onLogin={setUser}
           />
         )}
       </section>
+
     </main>
   );
 }
 
-// PocketFlow logo and branding
-function Brand() {
+// =========================================
+// POCKETFLOW BRAND LOGO
+// =========================================
+
+function Brand({ compact = false }) {
   return (
-    <div className="brand">
+    <div
+      className={compact ? "pf-logo" : "brand"}
+    >
       <svg
         width="40"
         height="40"
@@ -125,7 +273,10 @@ function Brand() {
   );
 }
 
-// Reusable savings goal component
+// =========================================
+// SAVINGS GOAL CARD
+// =========================================
+
 function SavingsGoal({ goal }) {
   const { name, saved, target } = goal;
 
@@ -142,7 +293,9 @@ function SavingsGoal({ goal }) {
   return (
     <div
       className="goal"
-      style={{ "--progress": `${progress}%` }}
+      style={{
+        "--progress": `${progress}%`,
+      }}
     >
       <Plane aria-hidden="true" />
 
@@ -160,7 +313,10 @@ function SavingsGoal({ goal }) {
   );
 }
 
-// Custom landscape illustration
+// =========================================
+// LOGIN AND SIGNUP LANDSCAPE
+// =========================================
+
 function Landscape() {
   return (
     <svg
@@ -170,8 +326,6 @@ function Landscape() {
       aria-hidden="true"
     >
       <defs>
-        {/* Lake gradient */}
-
         <linearGradient
           id="lake"
           x2="0"
@@ -190,15 +344,11 @@ function Landscape() {
           />
         </linearGradient>
 
-        {/* Decorative star */}
-
         <path
           id="spark"
           fill="#fff4cf"
           d="M0-14Q1-1 12 0Q1 1 0 14Q-1 1-12 0Q-1-1 0-14"
         />
-
-        {/* Pine tree */}
 
         <path
           id="pine"
@@ -206,7 +356,7 @@ function Landscape() {
         />
       </defs>
 
-      {/* Animated stars */}
+      {/* Stars */}
 
       {Array.from({ length: 55 }, (_, i) => (
         <circle
@@ -218,13 +368,7 @@ function Landscape() {
         />
       ))}
 
-      {/* Large sparkling stars */}
-
-      <use
-        href="#spark"
-        x="516"
-        y="89"
-      />
+      <use href="#spark" x="516" y="89" />
 
       <use
         href="#spark"
@@ -253,28 +397,20 @@ function Landscape() {
         d="M0 400L100 375 209 427 257 413 341 461 455 411 487 417 600 350V510H0Z"
       />
 
-      {/* Mount Fuji */}
-
       <path
         fill="#ae71a0"
         d="M0 414Q84 382 122 337H150Q202 410 320 457L365 469 456 441 600 369V510H0Z"
       />
-
-      {/* Sunlit mountain slope */}
 
       <path
         fill="#cf819e"
         d="M142 337H150Q202 410 320 457L224 438 168 403Z"
       />
 
-      {/* Snow-covered mountain peak */}
-
       <path
         fill="#ffe7d7"
         d="M85 370Q108 354 122 337H150Q160 352 185 374L154 361 159 378 136 355 125 371 124 358Z"
       />
-
-      {/* Middle mountains */}
 
       <path
         fill="#77559f"
@@ -288,7 +424,7 @@ function Landscape() {
         d="M0 488H600V680H0Z"
       />
 
-      {/* Sunlight reflections */}
+      {/* Sunlight reflection */}
 
       {Array.from({ length: 23 }, (_, i) => (
         <ellipse
@@ -301,28 +437,24 @@ function Landscape() {
         />
       ))}
 
-      {/* Near mountains */}
+      {/* Hills */}
 
       <path
         fill="#554694"
         d="M0 407Q89 432 145 472L277 506H0ZM600 419L520 465 429 497H600Z"
       />
 
-      {/* Dark mountain layer */}
-
       <path
         fill="#382e75"
         d="M0 454Q135 527 259 540L0 569ZM600 448Q531 510 383 544L600 588Z"
       />
-
-      {/* Foreground hills */}
 
       <path
         fill="#241f59"
         d="M0 505Q300 729 600 505V800H0Z"
       />
 
-      {/* Pine forest */}
+      {/* Forest */}
 
       <g fill="#191840">
         <path
@@ -344,7 +476,9 @@ function Landscape() {
             <use
               key={i}
               href="#pine"
-              transform={`translate(${x} ${y}) scale(${size})`}
+              transform={
+                `translate(${x} ${y}) scale(${size})`
+              }
             />
           );
         })}

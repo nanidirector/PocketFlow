@@ -1,0 +1,1149 @@
+/* =========================================
+   POCKETFLOW — EXPENSE DASHBOARD
+   ========================================= */
+
+.pf-ledger,
+.pf-loading {
+  min-height: 100vh;
+  min-height: 100svh;
+  background: #f7f7fb;
+  color: #191934;
+
+  --border: #e5e5ef;
+  --purple: #5943d6;
+  --muted: #62657c;
+  --ink: #191934;
+  --red: #ad2844;
+}
+
+/* =========================================
+   LOADING SCREEN
+   ========================================= */
+
+.pf-loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 20px;
+  text-align: center;
+  padding: 22px;
+}
+
+/* =========================================
+   MAIN CONTAINER
+   ========================================= */
+
+.pf-wrap {
+  width: min(1100px, 90%);
+  margin: auto;
+}
+
+main.pf-wrap {
+  padding: 30px 0 60px;
+}
+
+/* =========================================
+   NAVIGATION BAR
+   ========================================= */
+
+.pf-bar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+}
+
+.pf-bar .pf-wrap,
+.pf-logo,
+.pf-bar button,
+.pf-heading,
+.pf-heading p,
+.pf-form h2,
+.pf-field,
+.pf-add,
+.pf-history-head,
+.pf-day li,
+.pf-dialog div {
+  display: flex;
+  align-items: center;
+}
+
+.pf-bar .pf-wrap {
+  height: 72px;
+  gap: 11px;
+}
+
+/* PocketFlow logo */
+
+.pf-logo {
+  gap: 9px;
+  font-size: 23px;
+  font-weight: 850;
+  letter-spacing: -1.1px;
+  color: var(--ink);
+}
+
+.pf-logo svg {
+  width: 36px;
+  height: 36px;
+}
+
+/* User profile */
+
+.pf-avatar {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  color: #5635c3;
+  background: #ece7ff;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.pf-name {
+  font-size: 14px;
+  font-weight: 750;
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Logout button */
+
+.pf-bar button {
+  gap: 8px;
+  margin-left: 10px;
+  padding: 9px 13px;
+  border: 1px solid #dfdeeb;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.2s ease,
+              color 0.2s ease;
+}
+
+.pf-bar button:hover {
+  background: #f6f4ff;
+  color: var(--purple);
+}
+
+/* =========================================
+   DASHBOARD HEADING
+   ========================================= */
+
+.pf-heading,
+.pf-history-head {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pf-heading {
+  margin-bottom: 20px;
+}
+
+.pf-heading h1 {
+  font-size: 32px;
+  font-weight: 820;
+  letter-spacing: -1.35px;
+  color: var(--ink);
+}
+
+.pf-heading p {
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* =========================================
+   EXPENSE SUMMARY BANNER
+   ========================================= */
+
+.pf-summary {
+  display: flex;
+  align-items: center;
+  min-height: 170px;
+  padding: 28px 36px;
+  gap: clamp(25px, 4vw, 64px);
+
+  border-radius: 21px;
+
+  background-color: #302465;
+  background-image: url("./sunset.svg");
+  background-position: right center;
+  background-size: min(75%, 765px) 100%;
+  background-repeat: no-repeat;
+
+  color: white;
+
+  box-shadow: 0 8px 24px
+    rgba(48, 36, 101, 0.09);
+}
+
+.pf-summary div {
+  min-width: 0;
+}
+
+.pf-summary div + div {
+  border-left: 1px solid
+    rgba(255, 255, 255, 0.25);
+
+  padding-left: clamp(25px, 4vw, 64px);
+}
+
+.pf-summary p {
+  font-size: 15px;
+  font-weight: 650;
+  color: #ece6ff;
+}
+
+.pf-summary strong {
+  display: block;
+  margin: 5px 0 6px;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 800;
+  line-height: 1.26;
+  letter-spacing: -1.2px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-summary span {
+  color: #dcd5fa;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+/* =========================================
+   DASHBOARD GRID
+   ========================================= */
+
+.pf-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(330px, 38fr)
+    minmax(0, 62fr);
+
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+/* =========================================
+   COMMON CARD DESIGN
+   ========================================= */
+
+.pf-card {
+  min-width: 0;
+  background: #ffffff;
+  padding: 25px 28px 28px;
+  border-radius: 19px;
+  border: 1px solid var(--border);
+
+  box-shadow: 0 4px 14px
+    rgba(36, 33, 72, 0.025);
+}
+
+.pf-card h2,
+.pf-dialog h2 {
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.65px;
+  color: var(--ink);
+}
+
+/* =========================================
+   NEW EXPENSE FORM
+   ========================================= */
+
+.pf-form h2 {
+  gap: 10px;
+  min-height: 34px;
+}
+
+.pf-form h2 svg {
+  color: var(--purple);
+}
+
+.pf-form label {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Input containers */
+
+.pf-field {
+  border: 1px solid #dcdce8;
+  border-radius: 11px;
+  color: var(--ink);
+  min-height: 46px;
+
+  transition: border-color 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.pf-field:focus-within,
+.pf-filter:focus-within {
+  border-color: var(--purple);
+
+  box-shadow: 0 0 0 3px
+    rgba(97, 73, 213, 0.1);
+}
+
+.pf-field input,
+.pf-select select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  outline: 0;
+  background: transparent;
+  border: 0;
+}
+
+.pf-field input::placeholder,
+.pf-field select:invalid {
+  color: #77788c;
+  opacity: 1;
+}
+
+/* =========================================
+   AMOUNT INPUT
+   ========================================= */
+
+.pf-amount {
+  padding: 0 15px;
+}
+
+.pf-amount input {
+  padding: 9px 10px;
+  font-size: 21px;
+  font-weight: 700;
+  appearance: textfield;
+}
+
+.pf-amount input::-webkit-inner-spin-button,
+.pf-amount input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.pf-amount span {
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--purple);
+}
+
+.pf-amount small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* =========================================
+   CATEGORY DROPDOWN
+   ========================================= */
+
+.pf-select {
+  position: relative;
+}
+
+.pf-select select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 34px;
+}
+
+.pf-select option {
+  color: var(--ink);
+  background: white;
+}
+
+.pf-select svg {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+
+/* =========================================
+   ADD EXPENSE BUTTON
+   ========================================= */
+
+.pf-add {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+  min-height: 47px;
+
+  background: var(--purple);
+  color: #ffffff;
+  border-radius: 11px;
+
+  font-size: 15px;
+  font-weight: 750;
+
+  transition: background 0.2s ease,
+              transform 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.pf-add:hover {
+  background: #462fb9;
+  transform: translateY(-1px);
+
+  box-shadow: 0 6px 15px
+    rgba(89, 67, 214, 0.2);
+}
+
+.pf-add:active {
+  transform: translateY(0);
+}
+
+.pf-ledger button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
+/* =========================================
+   ERROR MESSAGES
+   ========================================= */
+
+.pf-error {
+  color: var(--red);
+  font-size: 14px;
+  margin: 12px 0;
+  font-weight: 600;
+}
+
+/* =========================================
+   EXPENSE HISTORY
+   ========================================= */
+
+.pf-history {
+  min-width: 0;
+}
+
+.pf-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Category filter */
+
+.pf-filter {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pf-filter select {
+  padding: 8px 29px 8px 34px;
+  font-weight: 650;
+  font-size: 13px;
+}
+
+.pf-filter svg:first-child {
+  left: 11px;
+  right: auto;
+}
+
+.pf-filter svg:last-child {
+  right: 9px;
+}
+
+/* Date headings */
+
+.pf-day h3 {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+  margin: 23px 0 4px;
+}
+
+.pf-day ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* Expense rows */
+
+.pf-day li {
+  gap: 14px;
+  padding: 13px 0;
+}
+
+.pf-day li + li {
+  border-top: 1px solid #efeff5;
+}
+
+.pf-day:last-child li:last-child {
+  padding-bottom: 0;
+}
+
+/* =========================================
+   CATEGORY ICONS
+   ========================================= */
+
+.pf-icon,
+.pf-trash {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pf-icon {
+  width: 42px;
+  height: 42px;
+  background: #f0edff;
+  color: #6446cf;
+  border-radius: 13px;
+}
+
+/* Food */
+
+.pf-icon[data-category="Food"] {
+  color: #b6581e;
+  background: #fff0df;
+}
+
+/* Petrol */
+
+.pf-icon[data-category="Petrol"] {
+  color: #147875;
+  background: #def6ef;
+}
+
+/* Travel */
+
+.pf-icon[data-category="Travel"] {
+  color: #3367bf;
+  background: #e6f0ff;
+}
+
+/* Shopping */
+
+.pf-icon[data-category="Shopping"] {
+  color: #b83d73;
+  background: #ffe7f1;
+}
+
+/* Bills */
+
+.pf-icon[data-category="Bills"] {
+  color: #6446cf;
+  background: #f0edff;
+}
+
+/* Health */
+
+.pf-icon[data-category="Health"] {
+  color: #bb3540;
+  background: #ffe7e9;
+}
+
+/* Entertainment */
+
+.pf-icon[data-category="Entertainment"] {
+  color: #8b3cba;
+  background: #f4e7ff;
+}
+
+/* Salary */
+
+.pf-icon[data-category="Salary"] {
+  color: #286b38;
+  background: #e8f8e8;
+}
+
+/* Other */
+
+.pf-icon[data-category="Other"] {
+  color: #586579;
+  background: #edf0f5;
+}
+
+/* =========================================
+   EXPENSE DETAILS
+   ========================================= */
+
+.pf-details {
+  min-width: 0;
+  flex: 1;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.pf-details strong {
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.pf-details small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.pf-value {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* =========================================
+   DELETE BUTTON
+   ========================================= */
+
+.pf-trash {
+  color: #77788e;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+
+  transition: background 0.2s ease,
+              color 0.2s ease;
+}
+
+.pf-trash:hover {
+  color: var(--red);
+  background: #ffeef2;
+}
+
+/* =========================================
+   EMPTY EXPENSE STATE
+   ========================================= */
+
+.pf-empty {
+  text-align: center;
+  padding: 78px 0;
+}
+
+.pf-empty svg {
+  color: var(--purple);
+  margin: 0 auto 14px;
+}
+
+.pf-empty strong {
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.pf-empty p,
+.pf-dialog p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 7px;
+  line-height: 1.6;
+}
+
+.pf-empty button,
+.pf-loading button,
+.pf-retry {
+  display: block;
+  color: var(--purple);
+  margin: 10px auto;
+  font-weight: 750;
+}
+
+/* =========================================
+   DELETE CONFIRMATION DIALOG
+   ========================================= */
+
+.pf-dialog {
+  border: none;
+  color: var(--ink);
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 27px;
+  width: min(390px, 90%);
+  overflow-wrap: anywhere;
+
+  box-shadow: 0 20px 60px
+    rgba(23, 19, 54, 0.2);
+}
+
+.pf-dialog::backdrop {
+  background: rgba(23, 19, 54, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.pf-dialog div {
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.pf-dialog button {
+  padding: 11px 18px;
+  border-radius: 9px;
+  background: #efeff7;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.pf-dialog button:last-child {
+  background: var(--red);
+  color: white;
+}
+
+.pf-dialog button:last-child:hover {
+  background: #921c36;
+}
+
+.pf-dialog .pf-error {
+  color: var(--red);
+}
+
+/* =========================================
+   SUCCESS NOTIFICATIONS
+   ========================================= */
+
+.pf-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: max-content;
+  max-width: 90%;
+  padding: 13px 20px;
+
+  border-radius: 12px;
+  background: #201b40;
+  color: white;
+
+  font-size: 14px;
+  font-weight: 650;
+  pointer-events: none;
+  z-index: 1000;
+
+  box-shadow: 0 8px 25px
+    rgba(32, 27, 64, 0.2);
+
+  animation: pf-toast-in 0.25s ease;
+}
+
+@keyframes pf-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* =========================================
+   TABLET RESPONSIVENESS
+   ========================================= */
+
+@media (max-width: 1000px) {
+  .pf-grid {
+    gap: 16px;
+
+    grid-template-columns:
+      minmax(300px, 4fr)
+      minmax(0, 6fr);
+  }
+
+  .pf-card {
+    padding: 20px;
+  }
+
+  .pf-day li {
+    gap: 9px;
+  }
+
+  .pf-summary {
+    padding: 25px;
+  }
+}
+
+/* =========================================
+   MOBILE AND SMALL TABLETS
+   ========================================= */
+
+@media (max-width: 790px) {
+  .pf-wrap {
+    width: min(590px, 92%);
+  }
+
+  .pf-grid {
+    grid-template-columns: 1fr;
+    margin-top: 16px;
+  }
+
+  .pf-name {
+    display: none;
+  }
+
+  .pf-bar .pf-wrap {
+    height: 62px;
+    gap: 7px;
+  }
+
+  .pf-bar button {
+    margin-left: 2px;
+  }
+
+  .pf-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 15px;
+  }
+
+  .pf-heading h1 {
+    font-size: 27px;
+  }
+
+  .pf-heading p {
+    font-size: 13px;
+  }
+
+  main.pf-wrap {
+    padding-top: 20px;
+  }
+
+  .pf-field input,
+  .pf-field select {
+    font-size: 16px;
+  }
+
+  .pf-amount input {
+    font-size: 21px;
+  }
+
+  .pf-summary {
+    min-height: 135px;
+    gap: 20px;
+    padding: 20px;
+    background-size: 70% 100%;
+  }
+
+  .pf-summary div + div {
+    padding-left: 20px;
+  }
+
+  .pf-summary strong {
+    font-size: 24px;
+  }
+}
+
+/* =========================================
+   MOBILE PHONES
+   ========================================= */
+
+@media (max-width: 620px) {
+  .pf-logo {
+    font-size: 19px;
+    gap: 5px;
+  }
+
+  .pf-logo svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .pf-bar button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+
+  .pf-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+
+  .pf-summary {
+    min-height: 157px;
+    align-items: flex-start;
+    padding: 17px;
+    border-radius: 16px;
+    gap: 12px;
+
+    background:
+      linear-gradient(
+        #302465 22%,
+        #302465df 48%,
+        transparent 78%
+      ),
+      #302465 url("./sunset.svg")
+      bottom right / 120% 61% no-repeat;
+  }
+
+  .pf-summary div {
+    flex: 1;
+  }
+
+  .pf-summary div + div {
+    padding-left: 14px;
+  }
+
+  .pf-summary p {
+    font-size: 13px;
+  }
+
+  .pf-summary strong {
+    margin: 4px 0 1px;
+    font-size: clamp(18px, 5.6vw, 24px);
+    letter-spacing: -0.6px;
+  }
+
+  .pf-summary span {
+    font-size: 12px;
+  }
+
+  .pf-card {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .pf-form label {
+    margin-top: 14px;
+  }
+
+  .pf-card h2 {
+    font-size: 18px;
+  }
+
+  .pf-add {
+    margin-top: 19px;
+  }
+
+  .pf-history-head {
+    flex-wrap: wrap;
+  }
+
+  .pf-filter select {
+    font-size: 12px;
+  }
+
+  .pf-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+
+  .pf-value {
+    font-size: 14px;
+  }
+
+  .pf-details {
+    font-size: 14px;
+  }
+
+  .pf-trash {
+    width: 32px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE PHONES
+   ========================================= */
+
+@media (max-width: 370px) {
+  .pf-card {
+    padding: 15px;
+  }
+
+  .pf-day li {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .pf-details {
+    min-width: 60px;
+  }
+
+  .pf-avatar {
+    display: none;
+  }
+
+  .pf-bar button {
+    margin-left: auto;
+  }
+}
+
+/* =========================================
+   LAPTOP SCREENS
+   ========================================= */
+
+@media (min-width: 791px)
+  and (max-height: 805px) {
+
+  .pf-bar .pf-wrap {
+    height: 62px;
+  }
+
+  main.pf-wrap {
+    padding-top: 20px;
+  }
+
+  .pf-heading {
+    margin-bottom: 15px;
+  }
+
+  .pf-heading h1 {
+    font-size: 28px;
+  }
+
+  .pf-summary {
+    min-height: 138px;
+    padding: 19px 30px;
+    background-size: min(75%, 662px) 100%;
+  }
+
+  .pf-summary strong {
+    font-size: 31px;
+  }
+
+  .pf-grid {
+    margin-top: 18px;
+  }
+
+  .pf-card {
+    padding: 20px 22px;
+  }
+
+  .pf-form label {
+    margin: 13px 0 6px;
+  }
+
+  .pf-add {
+    margin-top: 18px;
+  }
+}
+
+/* =========================================
+   SHORT LAPTOP SCREENS
+   ========================================= */
+
+@media (min-width: 791px)
+  and (max-height: 690px) {
+
+  .pf-bar .pf-wrap {
+    height: 54px;
+  }
+
+  .pf-logo {
+    font-size: 20px;
+  }
+
+  .pf-logo svg {
+    width: 32px;
+  }
+
+  main.pf-wrap {
+    padding-top: 12px;
+  }
+
+  .pf-heading {
+    margin-bottom: 10px;
+  }
+
+  .pf-heading h1 {
+    font-size: 24px;
+  }
+
+  .pf-summary {
+    min-height: 100px;
+    padding: 11px 24px;
+    border-radius: 15px;
+    background-size: min(72%, 595px) 138%;
+    background-position: right 58%;
+  }
+
+  .pf-summary p {
+    font-size: 13px;
+  }
+
+  .pf-summary strong {
+    font-size: 27px;
+    margin: 2px 0;
+  }
+
+  .pf-summary span {
+    font-size: 12px;
+  }
+
+  .pf-grid {
+    margin-top: 14px;
+  }
+
+  .pf-card {
+    padding: 13px 20px 16px;
+    border-radius: 15px;
+  }
+
+  .pf-card h2 {
+    font-size: 18px;
+  }
+
+  .pf-form label {
+    margin: 9px 0 5px;
+    font-size: 13px;
+  }
+
+  .pf-field {
+    min-height: 40px;
+  }
+
+  .pf-field input,
+  .pf-field select {
+    padding-block: 9px;
+    font-size: 14px;
+  }
+
+  .pf-amount input {
+    padding-block: 7px;
+    font-size: 18px;
+  }
+
+  .pf-add {
+    margin-top: 16px;
+    min-height: 41px;
+  }
+
+  .pf-day h3 {
+    margin-top: 16px;
+  }
+
+  .pf-day li {
+    padding: 10px 0;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+   ========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-ledger *,
+  .pf-ledger *::before,
+  .pf-ledger *::after {
+    animation: none;
+    transition: none;
+  }
+}

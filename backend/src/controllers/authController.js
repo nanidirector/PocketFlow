@@ -76,9 +76,9 @@ async function signup(req, res) {
 
   const { email, password } = credentials;
 
-  if ([...password].length < 15) {
+  if ([...password].length < 8) {
     return res.status(400).json({
-      message: "Use at least 15 characters.",
+      message: "Use at least 8 characters.",
     });
   }
 

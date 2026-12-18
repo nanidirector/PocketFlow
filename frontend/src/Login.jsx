@@ -1,4 +1,8 @@
-import { useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   Mail,
@@ -6,149 +10,272 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
+  LoaderCircle,
 } from "lucide-react";
 
-import { api, saveToken, getToken } from "./api.js";
+import {
+  api,
+  saveToken,
+} from "./api.js";
 
-export default function Login({ onSignup, onLogin }) {
+// ==========================================
+// LOGIN COMPONENT
+// ==========================================
+
+export default function Login({
+  onSignup,
+  onLogin,
+}) {
+
+  // Password visibility
+
   const [visible, setVisible] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState({});
 
-  // Handle login form submission
+  // API loading state
+
+  const [loading, setLoading] = useState(false);
+
+  // Caps Lock detection
+
+  const [caps, setCaps] = useState(false);
+
+  // Validation and server errors
+
+  const [errors, setErrors] = useState({});
+
+  // Prevent duplicate login requests
+
+  const pending = useRef(null);
+
+  // ==========================================
+  // CLEANUP
+  // ==========================================
+
+  useEffect(() => {
+    return () => {
+      pending.current?.abort();
+    };
+  }, []);
+
+  // ==========================================
+  // CAPS LOCK DETECTION
+  // ==========================================
+
+  function checkCaps(event) {
+    setCaps(
+      event.getModifierState("CapsLock")
+    );
+  }
+
+  // ==========================================
+  // LOGIN SUBMISSION
+  // ==========================================
+
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (loading) return;
+    // Prevent multiple submissions.
+
+    if (pending.current) return;
 
     const form = event.currentTarget;
 
-    const emailInput = form.elements.namedItem("email");
-    const passwordInput = form.elements.namedItem("password");
+    const emailField =
+      form.elements.namedItem("email");
 
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
+    const passwordField =
+      form.elements.namedItem("password");
 
-    // Display validation errors
-    function showError(field, message) {
-      setError({ [field]: message });
+    const email = emailField.value.trim();
 
-      form.elements.namedItem(field)?.focus();
-    }
+    const password = passwordField.value;
 
-    // Validate email
-    if (!email || !emailInput.validity.valid) {
-      return showError(
-        "email",
-        "Enter a valid email address."
-      );
-    }
+    // ==========================================
+    // EMAIL VALIDATION
+    // ==========================================
 
-    // Validate password
-    if (!password.trim()) {
-      return showError(
-        "password",
-        "Enter your password."
-      );
-    }
-
-    setLoading(true);
-    setVisible(false);
-    setError({});
-
-    try {
-      // Send login request to backend
-      const data = await api("/auth/login", {
-        method: "POST",
-
-        body: {
-          email,
-          password,
-        },
+    if (
+      !email ||
+      !emailField.validity.valid
+    ) {
+      setErrors({
+        email: "Enter a valid email address.",
       });
 
-      // Validate backend response
-      if (!data?.user || !data?.token) {
-        return showError(
-          "form",
-          "Login response is missing the user or JWT."
+      emailField.focus();
+
+      return;
+    }
+
+    // ==========================================
+    // PASSWORD VALIDATION
+    // ==========================================
+
+    if (!password) {
+      setErrors({
+        password: "Enter your password.",
+      });
+
+      passwordField.focus();
+
+      return;
+    }
+
+    // ==========================================
+    // PREPARE API REQUEST
+    // ==========================================
+
+    const controller = new AbortController();
+
+    pending.current = controller;
+
+    const { signal } = controller;
+
+    setLoading(true);
+
+    setVisible(false);
+
+    setErrors({});
+
+    try {
+      // ==========================================
+      // CALL LOGIN BACKEND API
+      // ==========================================
+
+      const data = await api(
+        "/auth/login",
+        {
+          method: "POST",
+
+          body: {
+            email,
+            password,
+          },
+
+          signal,
+        }
+      );
+
+      if (signal.aborted) return;
+
+      // ==========================================
+      // VALIDATE BACKEND RESPONSE
+      // ==========================================
+
+      if (
+        !data?.user?.id ||
+        typeof data.token !== "string" ||
+        !data.token.trim()
+      ) {
+        throw new Error(
+          "Login response is missing the account or token."
         );
       }
 
-      // Save JWT before opening dashboard
+      // ==========================================
+      // SAVE JWT
+      // ==========================================
+
       saveToken(data.token);
 
-      // Confirm JWT was stored successfully
-      if (getToken() !== data.token) {
-        return showError(
-          "form",
-          "Could not save your login. Check browser storage."
-        );
-      }
+      // Clear the password after successful login.
 
-      // Clear form
-      form.reset();
+      passwordField.value = "";
 
-      // Open expense dashboard
+      // Redirect using App.jsx.
+
       onLogin(data.user);
 
     } catch (err) {
+      if (signal.aborted) return;
 
-      // Incorrect password
-      if (err.status === 401) {
-        return showError(
-          "password",
-          "Incorrect password. Please try again."
-        );
+      // ==========================================
+      // USER NOT FOUND
+      // ==========================================
+
+      if (err.status === 404) {
+        setErrors({
+          email:
+            "User not found. Check your email or sign up below.",
+        });
+
+        emailField.focus();
       }
 
-      // User does not exist
-      if (
-        err.status === 404 &&
-        err.message === "User not found"
-      ) {
-        return showError(
-          "email",
-          "User not found. Sign up below."
-        );
+      // ==========================================
+      // INCORRECT PASSWORD
+      // ==========================================
+
+      else if (err.status === 401) {
+        setErrors({
+          password:
+            "Incorrect password. Please try again.",
+        });
+
+        passwordField.focus();
+
+        passwordField.select();
       }
 
-      // Too many login attempts
-      if (err.status === 429) {
-        return showError(
-          "form",
-          "Too many attempts. Please try again later."
-        );
+      // ==========================================
+      // TOO MANY LOGIN REQUESTS
+      // ==========================================
+
+      else if (err.status === 429) {
+        setErrors({
+          form:
+            "Too many attempts. Please wait before trying again.",
+        });
       }
 
-      // Other errors
-      showError(
-        "form",
-        err.message || "Login failed. Please try again."
-      );
+      // ==========================================
+      // OTHER SERVER ERRORS
+      // ==========================================
+
+      else {
+        setErrors({
+          form:
+            err.message ||
+            "Login failed. Please try again.",
+        });
+      }
 
     } finally {
-      setLoading(false);
+      pending.current = null;
+
+      if (!signal.aborted) {
+        setLoading(false);
+      }
     }
   }
 
+  // ==========================================
+  // LOGIN USER INTERFACE
+  // ==========================================
+
   return (
     <>
-      <h1>Welcome back</h1>
+
+      {/* PAGE HEADING */}
+
+      <h1>
+        Welcome back
+      </h1>
 
       <p className="intro">
         Log in to your PocketFlow account.
       </p>
 
+      {/* LOGIN FORM */}
+
       <form
         method="post"
         noValidate
         onSubmit={handleSubmit}
-        onChange={() => setError({})}
         aria-busy={loading}
       >
 
-        {/* Email field */}
+        {/* EMAIL FIELD */}
 
         <label htmlFor="email">
           Email address
@@ -156,38 +283,58 @@ export default function Login({ onSignup, onLogin }) {
 
         <div
           className={
-            error.email
+            errors.email
               ? "control invalid"
               : "control"
           }
         >
+
           <Mail
-            size={20}
+            size={19}
             aria-hidden="true"
           />
 
           <input
             id="email"
+
             name="email"
+
             type="email"
+
             autoComplete="username"
+
             placeholder="you@example.com"
-            aria-invalid={Boolean(error.email)}
+
+            autoCapitalize="none"
+
+            spellCheck={false}
+
+            aria-invalid={
+              Boolean(errors.email)
+            }
+
             aria-describedby="email-help"
+
+            onChange={() => setErrors({})}
+
             readOnly={loading}
+
             required
           />
+
         </div>
+
+        {/* EMAIL ERROR */}
 
         <p
           id="email-help"
           className="help error"
           aria-live="polite"
         >
-          {error.email}
+          {errors.email}
         </p>
 
-        {/* Password field */}
+        {/* PASSWORD FIELD */}
 
         <label htmlFor="password">
           Password
@@ -195,101 +342,173 @@ export default function Login({ onSignup, onLogin }) {
 
         <div
           className={
-            error.password
+            errors.password
               ? "control invalid"
               : "control"
           }
         >
+
           <LockKeyhole
-            size={20}
+            size={19}
             aria-hidden="true"
           />
 
           <input
             id="password"
+
             name="password"
-            type={visible ? "text" : "password"}
+
+            type={
+              visible
+                ? "text"
+                : "password"
+            }
+
             autoComplete="current-password"
+
             placeholder="Enter your password"
-            aria-invalid={Boolean(error.password)}
+
+            onKeyDown={checkCaps}
+
+            onKeyUp={checkCaps}
+
+            onBlur={() => setCaps(false)}
+
+            aria-invalid={
+              Boolean(errors.password)
+            }
+
             aria-describedby="password-help"
+
+            onChange={() => setErrors({})}
+
             readOnly={loading}
+
             required
           />
 
+          {/* SHOW AND HIDE PASSWORD */}
+
           <button
             type="button"
+
             className="toggle"
+
             disabled={loading}
+
             aria-label={
               visible
                 ? "Hide password"
                 : "Show password"
             }
+
             onClick={() =>
-              setVisible((value) => !value)
+              setVisible(previous => !previous)
             }
           >
+
             {visible ? (
-              <EyeOff size={20} />
+
+              <EyeOff
+                size={19}
+                aria-hidden="true"
+              />
+
             ) : (
-              <Eye size={20} />
+
+              <Eye
+                size={19}
+                aria-hidden="true"
+              />
+
             )}
+
           </button>
+
         </div>
 
+        {/* PASSWORD ERROR */}
+
         <p
-          id="password-help"
           className="help error"
+          id="password-help"
           aria-live="polite"
         >
-          {error.password}
+
+          {errors.password}
+
+          {caps && (
+            <strong>
+              {" "}Caps Lock is on.
+            </strong>
+          )}
+
         </p>
 
-        {/* Login button */}
+        {/* LOGIN BUTTON */}
 
         <button
-          type="submit"
           className="primary"
+          type="submit"
           disabled={loading}
         >
-          {loading ? "Logging in…" : "Log in"}
 
-          {!loading && (
-            <ArrowRight
-              size={20}
-              aria-hidden="true"
-            />
+          {loading ? (
+
+            <>
+              Logging in…
+
+              <LoaderCircle
+                className="wait"
+                size={19}
+                aria-hidden="true"
+              />
+            </>
+
+          ) : (
+
+            <>
+              Log in
+
+              <ArrowRight
+                size={19}
+                aria-hidden="true"
+              />
+            </>
+
           )}
+
         </button>
 
-        {/* Server errors */}
+        {/* GENERAL ERROR MESSAGE */}
 
-        {error.form && (
-          <p className="help error" role="alert">
-            {error.form}
+        {errors.form && (
+          <p
+            className="help error"
+            role="alert"
+          >
+            {errors.form}
           </p>
         )}
 
       </form>
 
-      {/* Signup navigation */}
+      {/* SIGNUP NAVIGATION */}
 
       <p className="note">
+
         New to PocketFlow?
 
         <button
           type="button"
           onClick={onSignup}
           disabled={loading}
-          style={{
-            color: "var(--purple)",
-            fontWeight: 800,
-          }}
         >
           Sign up
         </button>
+
       </p>
+
     </>
   );
 }

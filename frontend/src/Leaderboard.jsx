@@ -1,155 +1,227 @@
 import {
   useEffect,
-  useRef,
   useState,
 } from "react";
 
 import {
+  ArrowLeft,
   Crown,
-  Trophy,
   RefreshCw,
-  X,
+  Trophy,
 } from "lucide-react";
+
+import {
+  api,
+  getToken,
+} from "./api.js";
+
+import { ThemeButton } from "./Landing.jsx";
 
 const money = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
 });
 
-export default function Leaderboard({ request }) {
-  const dialog = useRef(null);
-  const active = useRef(null);
+// ==========================================
+// DASHBOARD PREMIUM BUTTON
+// ==========================================
 
+export default function Leaderboard() {
+  return (
+    <div className="pf-perks">
+
+      <h2 className="pf-member">
+        <Crown size={17} />
+
+        You are a premium user now
+      </h2>
+
+      <a
+        className="pf-buy"
+        href="/leaderboard"
+      >
+        <Trophy size={17} />
+
+        Show Leaderboard
+      </a>
+
+    </div>
+  );
+}
+
+// ==========================================
+// SEPARATE LEADERBOARD PAGE
+// ==========================================
+
+export function LeaderboardPage({
+  logo,
+  onExit,
+}) {
   const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+
   const [error, setError] = useState("");
 
-  // Cancel pending requests when the component unmounts.
+  const [version, setVersion] = useState(0);
+
+  const [search, setSearch] = useState("");
+
+  // Fetch leaderboard data
+
   useEffect(() => {
-    return () => {
-      active.current?.abort();
-    };
-  }, []);
-
-  // Fetch leaderboard from the backend.
-  async function load() {
-    active.current?.abort();
-
     const controller = new AbortController();
-
-    active.current = controller;
 
     const { signal } = controller;
 
-    setLoading(true);
-    setRows([]);
-    setError("");
+    const token = getToken();
 
-    try {
-      const data = await request(
-        "/premium/leaderboard",
-        { signal }
-      );
+    async function load() {
+      setLoading(true);
+      setError("");
+      setRows([]);
 
-      if (!Array.isArray(data?.leaderboard)) {
-        throw new Error(
-          "Unexpected leaderboard response."
+      try {
+        const data = await api(
+          "/premium/leaderboard",
+          { signal }
         );
-      }
 
-      if (!signal.aborted) {
+        if (signal.aborted) return;
+
+        if (getToken() !== token) {
+          return onExit();
+        }
+
+        if (!Array.isArray(data?.leaderboard)) {
+          throw new Error("Invalid rankings.");
+        }
+
         setRows(data.leaderboard);
-      }
 
-    } catch (err) {
-      if (!signal.aborted) {
+      } catch (err) {
+        if (signal.aborted) return;
+
+        if (err.status === 401) {
+          return onExit();
+        }
+
         setError(
-          err.message ||
-          "Could not load the leaderboard."
+          err.status === 403
+            ? "Premium membership required."
+            : err.message
         );
-      }
 
-    } finally {
-      if (!signal.aborted) {
-        setLoading(false);
+      } finally {
+        if (!signal.aborted) {
+          setLoading(false);
+        }
       }
     }
-  }
 
-  // Open the leaderboard popup.
-  function openBoard() {
-    dialog.current.showModal();
     load();
-  }
+
+    return () => controller.abort();
+
+  }, [version, onExit]);
+
+  // Find the logged-in user's ranking
+
+  const me = rows.find(row => row.isYou);
+
+  // Search without changing original ranks
+
+  const matches = rows.filter(row =>
+    row.name.toLowerCase().includes(
+      search.trim().toLowerCase()
+    )
+  );
 
   return (
-    <>
-      {/* Premium membership section */}
+    <div className="px-site">
 
-      <div className="pf-perks">
+      {/* NAVBAR */}
 
-        <h2 className="pf-member">
-          <Crown
-            size={17}
-            aria-hidden="true"
-          />
+      <header className="px-nav px-wrap">
 
-          You are a premium user now
-        </h2>
-
-        <button
-          type="button"
-          className="pf-buy"
-          onClick={openBoard}
-          aria-haspopup="dialog"
+        <a
+          href="/dashboard"
+          aria-label="PocketFlow dashboard"
         >
-          <Trophy
-            size={17}
-            aria-hidden="true"
-          />
+          {logo}
+        </a>
 
-          Show Leaderboard
-        </button>
+        <div className="px-actions">
 
-      </div>
+          <a
+            href="/dashboard"
+            className="px-btn"
+          >
+            <ArrowLeft size={16} />
+            Dashboard
+          </a>
 
-      {/* Leaderboard popup */}
+          <ThemeButton />
 
-      <dialog
-        ref={dialog}
-        className="pf-board"
-        aria-labelledby="pf-board-title"
-        onClose={() => active.current?.abort()}
-      >
+        </div>
 
-        {/* Header */}
+      </header>
 
-        <div className="pf-board-head">
+      <main className="px-wrap px-rank">
 
-          <div>
-            <h2 id="pf-board-title">
-              Spending leaderboard
-            </h2>
+        {/* LEADERBOARD BANNER */}
 
-            <small>
-              All-time expenses in INR
-            </small>
+        <div className="px-sky">
+
+          <div className="px-label">
+            <Trophy size={17} />
+            Premium
           </div>
 
+          <h1>
+            Spending leaderboard
+          </h1>
+
+          {me && (
+            <div>
+              Your rank <b>#{me.rank}</b>
+              {" · "}
+              {money.format(me.totalExpense)} spent
+            </div>
+          )}
+
+        </div>
+
+        {/* SEARCH AND REFRESH */}
+
+        <div className="px-line">
+
+          <input
+            type="search"
+            placeholder="Find a member"
+            aria-label="Find a member"
+            value={search}
+            onChange={event =>
+              setSearch(event.target.value)
+            }
+          />
+
           <button
+            className="px-btn"
             type="button"
-            aria-label="Close leaderboard"
-            onClick={() => dialog.current.close()}
+            disabled={loading}
+            onClick={() =>
+              setVersion(previous => previous + 1)
+            }
           >
-            <X
-              size={20}
-              aria-hidden="true"
-            />
+            <RefreshCw size={16} />
+
+            Refresh
           </button>
 
         </div>
 
-        {/* Loading state */}
+        {/* LOADING */}
 
         {loading && (
           <p role="status">
@@ -157,7 +229,7 @@ export default function Leaderboard({ request }) {
           </p>
         )}
 
-        {/* Error state */}
+        {/* ERROR */}
 
         {error && (
           <p role="alert">
@@ -165,34 +237,34 @@ export default function Leaderboard({ request }) {
           </p>
         )}
 
-        {/* Empty state */}
+        {/* EMPTY RESULTS */}
 
-        {!loading && !error && rows.length === 0 && (
-          <p>No rankings yet.</p>
+        {!loading && !error && !matches.length && (
+          <p>No results found.</p>
         )}
 
-        {/* Leaderboard table */}
+        {/* LEADERBOARD TABLE */}
 
-        {rows.length > 0 && (
-
-          <table aria-label="Users ranked by total spending">
-
+        {matches.length > 0 && (
+          <table
+            aria-label="All-time spending, highest first"
+          >
             <thead>
               <tr>
-                <th scope="col">Rank</th>
-                <th scope="col">Name</th>
-                <th scope="col">Total spent</th>
+                <th>Rank</th>
+                <th>Member</th>
+                <th>All-time spend</th>
               </tr>
             </thead>
 
             <tbody>
 
-              {rows.map((row, index) => (
+              {matches.map((row, index) => (
 
                 <tr
                   key={index}
                   className={
-                    row.isYou ? "pf-you" : ""
+                    row.isYou ? "px-me" : ""
                   }
                 >
 
@@ -215,28 +287,11 @@ export default function Leaderboard({ request }) {
               ))}
 
             </tbody>
-
           </table>
-
         )}
 
-        {/* Refresh button */}
+      </main>
 
-        <button
-          type="button"
-          className="pf-resume"
-          disabled={loading}
-          onClick={load}
-        >
-          <RefreshCw
-            size={15}
-            aria-hidden="true"
-          />
-
-          Refresh rankings
-        </button>
-
-      </dialog>
-    </>
+    </div>
   );
 }

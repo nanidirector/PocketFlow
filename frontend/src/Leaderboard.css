@@ -1,0 +1,796 @@
+/* =========================================
+   POCKETFLOW — PREMIUM LEADERBOARD
+   ========================================= */
+
+.lb {
+  --line: 1px solid var(--px-line);
+  --space: clamp(14px, 2.5vw, 28px);
+
+  min-height: 100svh;
+
+  background: #f7f7fb;
+
+  color: var(--ink);
+
+  font: 650 15px/1.5 "Manrope Variable", sans-serif;
+
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   DARK MODE
+   ========================================= */
+
+[data-night] .lb {
+  background: var(--px-bg);
+}
+
+/* Hide previous arcade elements */
+
+.lb h1 svg,
+.lb-bot {
+  display: none;
+}
+
+.lb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lb :where(
+  header,
+  .lb-back,
+  .lb-score,
+  .lb-tools,
+  label,
+  li,
+  nav,
+  button
+) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* =========================================
+   NAVIGATION BAR
+   ========================================= */
+
+.lb header {
+  padding: 0 max(4%, (100% - 1180px) / 2);
+
+  min-height: 70px;
+
+  border-bottom: var(--line);
+
+  background: var(--px-card);
+}
+
+.lb header a:first-child {
+  margin-right: auto;
+}
+
+.lb :is(button, .lb-back, label) {
+  min-height: 42px;
+
+  padding: 0 14px;
+
+  background: var(--px-card);
+
+  border: var(--line);
+
+  border-radius: 12px;
+
+  font-size: 14px;
+
+  font-weight: 750;
+
+  justify-content: center;
+}
+
+.lb .px-theme {
+  width: 42px;
+  padding: 0;
+}
+
+.lb button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+
+.lb :is(button:enabled, .lb-back):hover {
+  border-color: var(--px-violet);
+}
+
+.lb :is(button, a):focus-visible,
+.lb label:focus-within {
+  outline: 3px solid var(--px-violet);
+  outline-offset: 2px;
+}
+
+/* =========================================
+   MAIN PAGE LAYOUT
+   ========================================= */
+
+.lb main {
+  width: min(1180px, 92%);
+
+  margin: auto;
+
+  padding: 26px 0 60px;
+
+  display: grid;
+
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* =========================================
+   SUNSET HERO BANNER
+   ========================================= */
+
+.lb main::before {
+  content: "";
+
+  grid-area: 1 / 1 / 3;
+
+  background:
+    #302465
+    url("./sunset.svg")
+    right center / 740px 100%
+    no-repeat;
+
+  border-radius: 22px;
+}
+
+/* =========================================
+   LEADERBOARD HEADING
+   ========================================= */
+
+.lb h1 {
+  grid-area: 2 / 1;
+
+  color: white;
+
+  font-size: clamp(28px, 4vw, 44px);
+
+  line-height: 1.2;
+
+  letter-spacing: -0.05em;
+
+  padding: 6px 0 64px 3.5%;
+}
+
+.lb-sub {
+  grid-area: 1 / 1;
+
+  padding: 36px 0 0 3.5%;
+
+  color: #ffdfa9;
+
+  font-weight: 800;
+
+  text-transform: uppercase;
+
+  letter-spacing: 0.13em;
+
+  font-size: 12px;
+}
+
+/* =========================================
+   TOP THREE MEMBERS
+   ========================================= */
+
+.lb-stage {
+  display: flex;
+
+  gap: 14px;
+
+  justify-content: center;
+
+  margin: -32px 3% 0;
+}
+
+.lb-step,
+.lb-panel {
+  background: var(--px-card);
+
+  border: var(--line);
+
+  border-radius: 20px;
+
+  box-shadow: 0 8px 24px #30246509;
+}
+
+.lb-step {
+  position: relative;
+
+  flex: 1;
+
+  min-width: 0;
+
+  padding: 22px 18px;
+
+  max-width: 50%;
+}
+
+.lb-step div {
+  display: grid;
+
+  grid-template-columns:
+    auto
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: 2px 15px;
+}
+
+/* Member name */
+
+.lb-step strong {
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+
+  color: var(--muted);
+
+  font-size: 14px;
+}
+
+/* Member total expense */
+
+.lb-step span {
+  font-size: clamp(17px, 1.8vw, 24px);
+
+  font-weight: 800;
+
+  letter-spacing: -0.035em;
+
+  overflow-wrap: anywhere;
+}
+
+
+.lb-step b {
+  grid-row: span 2;
+
+  display: grid;
+
+  place-items: center;
+
+  width: 52px;
+
+  aspect-ratio: 1;
+
+  color: var(--metal);
+
+  background: var(--medal);
+
+  border: 3px solid var(--px-card);
+
+  outline: 2px solid var(--medal);
+
+  border-radius: 50%;
+
+  font-size: 18px;
+
+  font-weight: 850;
+}
+
+.lb-step[data-rank="1"] {
+  transform: translateY(-10px);
+
+  border-color: var(--px-bar);
+
+  background: linear-gradient(
+    115deg,
+    var(--px-tint),
+    var(--px-card)
+  );
+
+  box-shadow: 0 10px 24px #4b2f9818;
+}
+
+
+.lb-crown {
+  position: absolute;
+
+  width: 19px;
+
+  left: 35px;
+
+  top: 4px;
+
+  color: #a66513;
+
+  fill: #ffda83;
+
+  transform: rotate(-10deg);
+}
+
+
+.lb-panel {
+  margin-top: 20px;
+
+  padding: var(--space);
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 18px;
+}
+
+.lb .lb-score {
+  gap: 14px;
+
+  font-weight: 800;
+
+  flex-wrap: wrap;
+}
+
+.lb-score svg {
+  color: var(--px-violet);
+
+  fill: none;
+
+  padding: 10px;
+
+  width: 44px;
+  height: 44px;
+
+  background: var(--px-tint);
+
+  border-radius: 14px;
+}
+
+.lb-score span:last-child {
+  padding-left: 16px;
+
+  border-left: var(--line);
+
+  color: var(--px-violet);
+
+  font-size: 20px;
+
+  overflow-wrap: anywhere;
+}
+
+
+.lb-tools {
+  margin-left: auto;
+}
+
+.lb label {
+  color: var(--muted);
+
+  min-width: 0;
+
+  flex: 1;
+}
+
+.lb input {
+  min-width: 0;
+
+  width: 100%;
+
+  color: var(--ink);
+
+  outline: 0;
+}
+
+.lb input::placeholder {
+  color: var(--muted);
+}
+
+.lb .lb-tools button,
+.lb nav button:last-child:enabled {
+  border: none;
+
+  background: linear-gradient(
+    115deg,
+    #7253e7,
+    #4b2dc3
+  );
+
+  color: white;
+}
+
+
+.lb-panel > :is(ol, p, nav) {
+  width: 100%;
+
+  border-top: var(--line);
+
+  padding: 14px 0 0;
+
+  margin: 0;
+}
+
+.lb-panel p {
+  text-align: center;
+
+  color: var(--muted);
+}
+
+.lb-panel p[role="alert"] {
+  color: var(--red);
+}
+
+.lb li {
+  padding: 13px 16px;
+
+  gap: 16px;
+
+  border-radius: 13px;
+}
+
+.lb li + li {
+  margin-top: 4px;
+}
+
+/* Subtle separators */
+
+.lb li:not(:last-child, .lb-you):not(:has(+ .lb-you)) {
+  background-image: linear-gradient(
+    var(--px-line),
+    var(--px-line)
+  );
+
+  background-position: center bottom;
+
+  background-size: calc(100% - 30px) 1px;
+
+  background-repeat: no-repeat;
+}
+
+.lb li b {
+  min-width: 46px;
+
+  text-align: center;
+
+  font-size: 13px;
+
+  padding: 7px;
+
+  border-radius: 10px;
+
+  background: var(
+    --medal,
+    var(--px-bg)
+  );
+
+  color: var(
+    --metal,
+    var(--muted)
+  );
+}
+
+
+.lb li strong {
+  font-weight: 750;
+
+  overflow-wrap: anywhere;
+}
+
+
+.lb li span {
+  margin-left: auto;
+
+  max-width: 46%;
+
+  text-align: right;
+
+  font-size: 16px;
+
+  font-weight: 800;
+
+  overflow-wrap: anywhere;
+}
+
+.lb li:hover {
+  background-color: var(--px-bg);
+}
+
+
+.lb li.lb-you {
+  color: var(--px-violet);
+
+  background: var(--px-tint);
+
+  box-shadow: inset 3px 0 var(--px-violet);
+}
+
+.lb small {
+  font-size: 10px;
+
+  font-weight: 800;
+
+  border-radius: 20px;
+
+  padding: 3px 8px;
+
+  background: var(--px-card);
+}
+
+
+
+.lb nav {
+  justify-content: space-between;
+
+  font-size: 13px;
+}
+
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+
+  .lb-step,
+  .lb button {
+    transition:
+      translate 0.2s,
+      box-shadow 0.2s;
+  }
+
+  .lb-step:hover {
+    translate: 0 -4px;
+
+    box-shadow: 0 12px 26px #4b2f9821;
+  }
+
+  .lb button:enabled:hover {
+    translate: 0 -2px;
+  }
+}
+
+
+
+@media (max-width: 850px) {
+
+  .lb main::before {
+    background-size: 660px 100%;
+  }
+
+  .lb-step {
+    padding: 14px 6px;
+
+    text-align: center;
+  }
+
+  .lb-step div {
+    display: block;
+  }
+
+  .lb-step strong {
+    display: block;
+
+    margin: 8px 0 2px;
+  }
+
+  .lb-step b {
+    width: 40px;
+
+    font-size: 14px;
+
+    margin: auto;
+  }
+
+  .lb-crown {
+    top: -4px;
+
+    left: calc(50% - 10px);
+  }
+
+  .lb-tools {
+    width: 100%;
+  }
+}
+
+/* =========================================
+   MOBILE RESPONSIVENESS
+   ========================================= */
+
+@media (max-width: 580px) {
+
+  .lb header {
+    gap: 6px;
+
+    min-height: 62px;
+  }
+
+  .lb .pf-logo {
+    font-size: 16px;
+
+    gap: 4px;
+  }
+
+  .lb .pf-logo svg {
+    width: 27px;
+  }
+
+  .lb :is(.lb-back, nav button) {
+    padding: 0 9px;
+
+    gap: 4px;
+
+    font-size: 12px;
+  }
+
+  .lb main {
+    padding-top: 16px;
+  }
+
+  .lb main::before {
+    background:
+      linear-gradient(
+        90deg,
+        #302465 8%,
+        #302465bd 45%,
+        transparent 78%
+      ),
+      #302465
+      url("./sunset.svg")
+      right -66px center / 550px 100%
+      no-repeat;
+  }
+
+  .lb-sub {
+    font-size: 9px;
+
+    padding-top: 27px;
+
+    letter-spacing: 0.07em;
+  }
+
+  .lb h1 {
+    font-size: 26px;
+
+    padding-bottom: 54px;
+  }
+
+  .lb-stage {
+    margin-inline: 2%;
+
+    gap: 5px;
+  }
+
+  .lb-step {
+    border-radius: 14px;
+  }
+
+  .lb-step span,
+  .lb-step strong {
+    font-size: 12px;
+  }
+
+  .lb-panel {
+    gap: 12px;
+
+    margin-top: 14px;
+  }
+
+  .lb .lb-score,
+  .lb li {
+    font-size: 13px;
+
+    gap: 7px;
+  }
+
+  .lb-score span:last-child,
+  .lb li span {
+    font-size: 14px;
+  }
+
+  .lb-score span:last-child {
+    padding-left: 8px;
+  }
+
+  .lb-score svg {
+    width: 34px;
+    height: 34px;
+
+    padding: 7px;
+  }
+
+  .lb li {
+    padding: 12px 6px;
+
+    flex-wrap: wrap;
+  }
+
+  .lb li strong {
+    flex: 1 0 62px;
+  }
+
+  .lb li span {
+    max-width: 100%;
+  }
+
+  .lb li b {
+    min-width: 32px;
+
+    padding: 4px;
+  }
+
+  .lb input {
+    font-size: 16px;
+  }
+}
+/* =========================================
+   POCKETFLOW — MINIMAL LEADERBOARD
+   ========================================= */
+
+.lb ol {
+  display: grid;
+
+  grid-template-columns:
+    max-content
+    minmax(0, 1fr)
+    fit-content(46%);
+
+  list-style: none;
+}
+
+/* =========================================
+   MEMBER ROWS
+   ========================================= */
+
+.lb ol li {
+  display: grid;
+
+  grid-column: 1 / -1;
+
+  grid-template-columns: subgrid;
+
+  align-items: center;
+
+  column-gap: clamp(10px, 2vw, 24px);
+}
+
+/* =========================================
+   SIMPLE NUMBERING
+   ========================================= */
+
+.lb ol li b {
+  min-width: 2ch;
+
+  padding: 0;
+
+  background: transparent;
+
+  color: var(--px-violet);
+
+  text-align: left;
+
+  font-size: 14px;
+
+  font-weight: 800;
+}
+
+/* =========================================
+   MEMBER NAME
+   ========================================= */
+
+.lb ol li strong {
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   RIGHT-ALIGNED EXPENSE AMOUNT
+   ========================================= */
+
+.lb ol li span {
+  margin: 0;
+
+  max-width: none;
+
+  text-align: right;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}

@@ -1,73 +1,76 @@
-import {
-  useEffect,
-  useState,
-} from "react";
+import { useEffect, useState } from "react";
 
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   RefreshCw,
+  Search,
   Trophy,
 } from "lucide-react";
 
-import {
-  api,
-  getToken,
-} from "./api.js";
-
+import { api, getToken } from "./api.js";
 import { ThemeButton } from "./Landing.jsx";
+
+import "./Leaderboard.css";
+
+// Indian currency formatting
 
 const money = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
-// ==========================================
-// DASHBOARD PREMIUM BUTTON
-// ==========================================
+// Dashboard premium button
 
 export default function Leaderboard() {
   return (
     <div className="pf-perks">
-
       <h2 className="pf-member">
         <Crown size={17} />
-
         You are a premium user now
       </h2>
 
-      <a
-        className="pf-buy"
-        href="/leaderboard"
-      >
+      <a className="pf-buy" href="/leaderboard">
         <Trophy size={17} />
-
         Show Leaderboard
       </a>
-
     </div>
   );
 }
 
-// ==========================================
-// SEPARATE LEADERBOARD PAGE
-// ==========================================
+// Main leaderboard page
 
-export function LeaderboardPage({
-  logo,
-  onExit,
-}) {
-  const [rows, setRows] = useState([]);
+export function LeaderboardPage({ logo, onExit }) {
+  const [search, setSearch] = useState("");
 
-  const [loading, setLoading] = useState(true);
+  const [cursors, setCursors] = useState([""]);
+
+  const [data, setData] = useState(null);
 
   const [error, setError] = useState("");
 
-  const [version, setVersion] = useState(0);
+  const loading = !data && !error;
 
-  const [search, setSearch] = useState("");
+  // Pagination
 
-  // Fetch leaderboard data
+  function navigate(next) {
+    setData(null);
+    setError("");
+    setCursors(next);
+  }
+
+  // Reset search and pagination
+
+  function reset(value) {
+    setSearch(value);
+    navigate([""]);
+  }
+
+  // Fetch leaderboard from backend
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,14 +79,17 @@ export function LeaderboardPage({
 
     const token = getToken();
 
-    async function load() {
-      setLoading(true);
-      setError("");
-      setRows([]);
+    const after = cursors.at(-1);
 
+    async function loadLeaderboard() {
       try {
-        const data = await api(
-          "/premium/leaderboard",
+        const params = new URLSearchParams({
+          q: search.trim(),
+          after,
+        });
+
+        const result = await api(
+          "/premium/leaderboard?" + params,
           { signal }
         );
 
@@ -93,12 +99,13 @@ export function LeaderboardPage({
           return onExit();
         }
 
-        if (!Array.isArray(data?.leaderboard)) {
-          throw new Error("Invalid rankings.");
+        if (!Array.isArray(result?.leaderboard)) {
+          throw new Error(
+            "Invalid leaderboard response."
+          );
         }
 
-        setRows(data.leaderboard);
-
+        setData(result);
       } catch (err) {
         if (signal.aborted) return;
 
@@ -106,192 +113,177 @@ export function LeaderboardPage({
           return onExit();
         }
 
-        setError(
-          err.status === 403
-            ? "Premium membership required."
-            : err.message
-        );
-
-      } finally {
-        if (!signal.aborted) {
-          setLoading(false);
+        if (err.status === 403) {
+          return window.location.replace("/dashboard");
         }
+
+        setError(
+          err.message || "Could not load members."
+        );
       }
     }
 
-    load();
+    const timer = setTimeout(
+      loadLeaderboard,
+      search && !after ? 300 : 0
+    );
 
-    return () => controller.abort();
-
-  }, [version, onExit]);
-
-  // Find the logged-in user's ranking
-
-  const me = rows.find(row => row.isYou);
-
-  // Search without changing original ranks
-
-  const matches = rows.filter(row =>
-    row.name.toLowerCase().includes(
-      search.trim().toLowerCase()
-    )
-  );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [search, cursors, onExit]);
 
   return (
-    <div className="px-site">
+    <div className="lb">
 
-      {/* NAVBAR */}
+      {/* Navigation */}
 
-      <header className="px-nav px-wrap">
-
-        <a
-          href="/dashboard"
-          aria-label="PocketFlow dashboard"
-        >
+      <header className="lb-nav">
+        <a href="/dashboard">
           {logo}
         </a>
 
-        <div className="px-actions">
+        <a
+          className="lb-back"
+          href="/dashboard"
+        >
+          <ArrowLeft size={17} />
+          Dashboard
+        </a>
 
-          <a
-            href="/dashboard"
-            className="px-btn"
-          >
-            <ArrowLeft size={16} />
-            Dashboard
-          </a>
-
-          <ThemeButton />
-
-        </div>
-
+        <ThemeButton />
       </header>
 
-      <main className="px-wrap px-rank">
+      <main>
 
-        {/* LEADERBOARD BANNER */}
+        {/* Existing sunset heading */}
 
-        <div className="px-sky">
+        <h1>Leaderboard</h1>
 
-          <div className="px-label">
-            <Trophy size={17} />
-            Premium
+        <p className="lb-sub">
+          Premium · All-time spending
+        </p>
+
+        {/* Leaderboard container */}
+
+        <section
+          className="lb-panel"
+          aria-label="Premium standings"
+        >
+
+          {/* Search and refresh */}
+
+          <div className="lb-tools">
+            <label>
+              <Search size={19} />
+
+              <input
+                type="search"
+                maxLength={100}
+                value={search}
+                placeholder="Find a member"
+                aria-label="Find a member"
+                onChange={(event) =>
+                  reset(event.target.value)
+                }
+              />
+            </label>
+
+            <button
+              type="button"
+              title="Reset and refresh"
+              aria-label="Reset and refresh rankings"
+              disabled={loading}
+              onClick={() => reset("")}
+            >
+              <RefreshCw size={19} />
+            </button>
           </div>
 
-          <h1>
-            Spending leaderboard
-          </h1>
+          {/* Loading state */}
 
-          {me && (
-            <div>
-              Your rank <b>#{me.rank}</b>
-              {" · "}
-              {money.format(me.totalExpense)} spent
-            </div>
+          {loading && (
+            <p role="status">
+              Loading members…
+            </p>
           )}
 
-        </div>
+          {/* Error state */}
 
-        {/* SEARCH AND REFRESH */}
+          {error && (
+            <p role="alert">
+              {error}
+            </p>
+          )}
 
-        <div className="px-line">
+          {/* Empty results */}
 
-          <input
-            type="search"
-            placeholder="Find a member"
-            aria-label="Find a member"
-            value={search}
-            onChange={event =>
-              setSearch(event.target.value)
-            }
-          />
+          {data?.leaderboard.length === 0 && (
+            <p role="status">
+              No members found.
+            </p>
+          )}
 
-          <button
-            className="px-btn"
-            type="button"
-            disabled={loading}
-            onClick={() =>
-              setVersion(previous => previous + 1)
-            }
-          >
-            <RefreshCw size={16} />
+          {/* Simple leaderboard rows */}
 
-            Refresh
-          </button>
-
-        </div>
-
-        {/* LOADING */}
-
-        {loading && (
-          <p role="status">
-            Loading rankings…
-          </p>
-        )}
-
-        {/* ERROR */}
-
-        {error && (
-          <p role="alert">
-            {error}
-          </p>
-        )}
-
-        {/* EMPTY RESULTS */}
-
-        {!loading && !error && !matches.length && (
-          <p>No results found.</p>
-        )}
-
-        {/* LEADERBOARD TABLE */}
-
-        {matches.length > 0 && (
-          <table
-            aria-label="All-time spending, highest first"
-          >
-            <thead>
-              <tr>
-                <th>Rank</th>
-                <th>Member</th>
-                <th>All-time spend</th>
-              </tr>
-            </thead>
-
-            <tbody>
-
-              {matches.map((row, index) => (
-
-                <tr
+          {data?.leaderboard.length > 0 && (
+            <ol
+              aria-label="Members by total spending, highest first"
+            >
+              {data.leaderboard.map((row, index) => (
+                <li
                   key={index}
-                  className={
-                    row.isYou ? "px-me" : ""
-                  }
+                  className={row.isYou ? "lb-you" : ""}
                 >
+                  <b>{row.rank}</b>
 
-                  <td>
-                    #{row.rank}
-                  </td>
+                  <strong>{row.name}</strong>
 
-                  <td>
-                    {row.name}
-
-                    {row.isYou && " (You)"}
-                  </td>
-
-                  <td>
+                  <span>
                     {money.format(row.totalExpense)}
-                  </td>
-
-                </tr>
-
+                  </span>
+                </li>
               ))}
+            </ol>
+          )}
 
-            </tbody>
-          </table>
-        )}
+          {/* Server-side pagination */}
 
+          <nav aria-label="Leaderboard pages">
+            <button
+              type="button"
+              disabled={
+                loading || cursors.length === 1
+              }
+              onClick={() =>
+                navigate(cursors.slice(0, -1))
+              }
+            >
+              <ChevronLeft size={18} />
+              Prev
+            </button>
+
+            <span aria-live="polite">
+              Page {cursors.length}
+            </span>
+
+            <button
+              type="button"
+              disabled={!data?.nextCursor}
+              onClick={() =>
+                navigate([
+                  ...cursors,
+                  data.nextCursor,
+                ])
+              }
+            >
+              Next
+              <ChevronRight size={18} />
+            </button>
+          </nav>
+        </section>
       </main>
-
     </div>
   );
 }

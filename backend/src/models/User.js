@@ -2,9 +2,7 @@ const { DataTypes } = require("sequelize");
 
 const db = require("../config/database");
 
-// =========================================
-// USER MODEL
-// =========================================
+
 
 const User = db.define(
 
@@ -12,15 +10,11 @@ const User = db.define(
 
   {
 
-    // User's full name
-
     name: {
       type: DataTypes.STRING(100),
 
       allowNull: false,
     },
-
-    // User's email address
 
     email: {
       type: DataTypes.STRING(254),
@@ -30,7 +24,6 @@ const User = db.define(
       unique: true,
     },
 
-    // Argon2 hashed password
 
     passwordHash: {
       type: DataTypes.STRING,
@@ -38,7 +31,6 @@ const User = db.define(
       allowNull: false,
     },
 
-    // Premium membership status
 
     isPremium: {
       type: DataTypes.BOOLEAN,
@@ -48,68 +40,54 @@ const User = db.define(
       defaultValue: false,
     },
 
+
+    totalExpense: {
+      type: DataTypes.DECIMAL(22, 2),
+
+      allowNull: false,
+
+      defaultValue: "0.00",
+    },
   },
 
   {
-
-    // =========================================
-    // TABLE CONFIGURATION
-    // =========================================
-
     tableName: "users",
 
-    timestamps: true,
 
-    // =========================================
-    // DEFAULT SCOPE
-    // =========================================
+    indexes: [
+      {
+        name: "idx_users_leaderboard",
 
-    // Exclude passwordHash from ordinary queries
-
-    defaultScope: {
-
-      attributes: {
-
-        exclude: ["passwordHash"],
-
-      },
-
-    },
-
-    // =========================================
-    // CUSTOM SCOPES
-    // =========================================
-
-    scopes: {
-
-      // Include passwordHash when verifying login
-
-      forLogin: {
-
-        attributes: [
+        fields: [
+          {
+            name: "totalExpense",
+            order: "DESC",
+          },
 
           "id",
-
-          "name",
-
-          "email",
-
-          "passwordHash",
-
-          "isPremium",
-
         ],
-
       },
+    ],
 
+
+    defaultScope: {
+      attributes: {
+        exclude: ["passwordHash"],
+      },
     },
 
+    scopes: {
+      forLogin: {
+        attributes: [
+          "id",
+          "name",
+          "email",
+          "passwordHash",
+          "isPremium",
+        ],
+      },
+    },
   }
-
 );
-
-// =========================================
-// EXPORT USER MODEL
-// =========================================
 
 module.exports = User;

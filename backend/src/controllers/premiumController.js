@@ -1,16 +1,10 @@
-const { fn, col } = require("sequelize");
-
 const User = require("../models/User");
 
-const Expense = require("../models/Expense");
-
-// ==========================================
-// GET OPTIMIZED LEADERBOARD
-// ==========================================
+// OPTIMIZED PREMIUM LEADERBOARD
 
 async function getLeaderboard(req, res) {
 
-  // Check premium membership.
+  // CHECK PREMIUM MEMBERSHIP
 
   if (
     req.user.isPremium !== true &&
@@ -21,107 +15,55 @@ async function getLeaderboard(req, res) {
     });
   }
 
-  // ==========================================
-  // SINGLE AGGREGATE DATABASE QUERY
-  // ==========================================
+  // FETCH PRECOMPUTED TOTALS
+
 
   const rows = await User.findAll({
-
-    // Fetch only the required columns.
 
     attributes: [
       "id",
       "name",
-
-      [
-        fn(
-          "COALESCE",
-          fn("SUM", col("Expenses.amount")),
-          0
-        ),
-
-        "totalExpense",
-      ],
+      "totalExpense",
     ],
-
-    // Join the expenses table.
-
-    include: [
-      {
-        model: Expense,
-
-        attributes: [],
-
-        required: false,
-      },
-    ],
-
-    // Group expenses belonging to each user.
-
-    group: [
-      "User.id",
-      "User.name",
-    ],
-
-    // Highest spending first.
 
     order: [
-      [col("totalExpense"), "DESC"],
+      ["totalExpense", "DESC"],
       ["id", "ASC"],
     ],
 
-    // Return plain JavaScript objects.
-
     raw: true,
-
-    // Measure database query execution time.
-
-    benchmark: true,
-
-    logging:
-      process.env.LOG_LEADERBOARD_SQL === "1"
-        ? (sql, ms) => {
-            console.log(
-              `[Leaderboard ${ms} ms] ${sql}`
-            );
-          }
-        : false,
   });
 
-  // ==========================================
-  // ASSIGN USER RANKINGS
-  // ==========================================
+  // ASSIGN RANKINGS
 
   let rank = 0;
 
-  const leaderboard = rows.map((row, index) => {
+  const leaderboard = rows.map(
+    (row, index) => {
 
-    // Users with equal expenses share a rank.
+      // Equal expense totals share a rank.
 
-    if (
-      index === 0 ||
-      row.totalExpense !==
-        rows[index - 1].totalExpense
-    ) {
-      rank = index + 1;
+      if (
+        index === 0 ||
+        row.totalExpense !==
+          rows[index - 1].totalExpense
+      ) {
+        rank = index + 1;
+      }
+
+      return {
+        rank,
+
+        name: row.name,
+
+        totalExpense: row.totalExpense,
+
+        isYou: row.id === req.user.id,
+      };
     }
+  );
 
-    return {
-      rank,
-
-      name: row.name,
-
-      totalExpense: row.totalExpense,
-
-      isYou: row.id === req.user.id,
-    };
-  });
-
-  // ==========================================
-  // SEND RESPONSE TO FRONTEND
-  // ==========================================
-
-  return res.json({
+  return res.status(200).json({
     leaderboard,
   });
 }

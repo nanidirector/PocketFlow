@@ -1427,3 +1427,69 @@ main.pf-wrap {
     padding: 14px 0;
   }
 }
+/* =========================================
+   POCKETFLOW AI
+   ========================================= */
+
+.pf-ledger .pf-ai-note {
+  grid-column: 1 / -1;
+
+  margin-top: 8px;
+
+  color: var(--muted);
+
+  font-size: 13px;
+
+  line-height: 1.5;
+}
+
+/* Ask PocketFlow */
+
+.pf-ledger .pf-ask > div {
+  display: flex;
+
+  gap: 10px;
+
+  margin-top: 14px;
+}
+
+.pf-ledger .pf-ask input {
+  flex: 1;
+
+  min-width: 0;
+
+  border: 1px solid var(--px-line);
+
+  border-radius: 12px;
+
+  padding: 12px;
+
+  font-size: 16px;
+}
+
+.pf-ledger .pf-ask button {
+  padding: 12px 22px;
+
+  border-radius: 12px;
+
+  color: white;
+
+  background: #5943d6;
+
+  font-weight: 750;
+}
+
+.pf-ledger .pf-ask button:disabled {
+  opacity: 0.6;
+
+  cursor: default;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 540px) {
+
+  .pf-ledger .pf-ask > div {
+    flex-direction: column;
+  }
+}

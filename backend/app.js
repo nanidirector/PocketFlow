@@ -2,25 +2,17 @@ const express = require("express");
 
 const cors = require("cors");
 
-// =========================================
-// DATABASE CONFIGURATION
-// =========================================
+
 
 const db = require("./src/config/database");
 
-// =========================================
-// DATABASE MODELS
-// =========================================
+
 
 const User = require("./src/models/User");
 
 const Expense = require("./src/models/Expense");
 
 const Order = require("./src/models/Order");
-
-// =========================================
-// IMPORT ROUTES
-// =========================================
 
 const authRoutes = require(
   "./src/routes/authRoutes"
@@ -34,17 +26,13 @@ const paymentRoutes = require(
   "./src/routes/paymentRoutes"
 );
 const premiumRoutes = require("./src/routes/premiumRoutes");
-// =========================================
-// ERROR HANDLING MIDDLEWARE
-// =========================================
+
 
 const errorHandler = require(
   "./src/middleware/errorHandler"
 );
 
-// =========================================
-// INITIALIZE EXPRESS APPLICATION
-// =========================================
+const aiRoutes = require("./src/routes/aiRoutes");
 
 const app = express();
 
@@ -58,9 +46,6 @@ const port = Number(
 
 app.disable("x-powered-by");
 
-// =========================================
-// CORS CONFIGURATION
-// =========================================
 
 const allowedOrigins = [
 
@@ -108,9 +93,7 @@ app.use(
 
 );
 
-// =========================================
-// API REQUEST VALIDATION
-// =========================================
+
 
 app.use("/api", (req, res, next) => {
 
@@ -209,9 +192,7 @@ app.use(
 
 );
 
-// =========================================
-// AUTHENTICATION ROUTES
-// =========================================
+
 
 // POST /api/auth/signup
 // POST /api/auth/login
@@ -223,9 +204,7 @@ app.use(
   authRoutes
 );
 
-// =========================================
-// EXPENSE ROUTES
-// =========================================
+
 
 // GET    /api/expenses
 // POST   /api/expenses
@@ -241,9 +220,12 @@ app.use(
   premiumRoutes
 );
 
-// =========================================
-// SERVER HEALTH CHECK
-// =========================================
+app.use(
+  "/api/ai",
+  aiRoutes
+);
+
+app.use("/api/ai", aiRoutes);
 
 // GET /api/health
 
@@ -261,9 +243,7 @@ app.get("/api/health", (req, res) => {
 
 });
 
-// =========================================
 // HANDLE UNKNOWN API ROUTES
-// =========================================
 
 app.use((req, res) => {
 
@@ -275,15 +255,8 @@ app.use((req, res) => {
 
 });
 
-// =========================================
-// GLOBAL ERROR HANDLER
-// =========================================
-
 app.use(errorHandler);
 
-// =========================================
-// DATABASE CONNECTION AND SERVER STARTUP
-// =========================================
 
 async function start() {
 
@@ -295,9 +268,7 @@ async function start() {
     "MySQL connected successfully."
   );
 
-  // =======================================
-  // SYNCHRONIZE DATABASE TABLES
-  // =======================================
+
 
   // Create missing tables without
   // dropping existing user data.

@@ -145,145 +145,178 @@ function Summary({ expenses, today }) {
   );
 }
 
-// =========================================
-// ADD EXPENSE FORM
-// =========================================
-
 function ExpenseForm({
   categories,
   onSave,
   busy,
   saving,
+  request,
 }) {
+  const amountInput = useRef(null);
+
+  const [description, setDescription] = useState("");
+
+  const [manual, setManual] = useState("");
+
+  const [suggestion, setSuggestion] = useState("");
+
+  const [warning, setWarning] = useState("");
 
   const [error, setError] = useState("");
 
-  const amountInput = useRef(null);
+  const category = manual || suggestion;
 
-  // =========================================
-  // HANDLE FORM SUBMISSION
-  // =========================================
+  const pending = Boolean(
+    description.trim() &&
+    !category &&
+    !warning
+  );
+
+  function editDescription(value) {
+    setDescription(value);
+
+    setSuggestion("");
+
+    setWarning("");
+  }
+
+  // Automatically categorize expenses
+
+  useEffect(() => {
+    const text = description.trim();
+
+    if (!text || manual) return;
+
+    const controller = new AbortController();
+
+    const { signal } = controller;
+
+    // Wait until the user pauses typing
+
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request(
+          "/ai/analyze",
+          {
+            method: "POST",
+
+            body: {
+              mode: "category",
+              text,
+            },
+
+            signal,
+          }
+        );
+
+        if (signal.aborted) return;
+
+        if (!categories.includes(result.category)) {
+          throw new Error("Unknown category");
+        }
+
+        setSuggestion(result.category);
+
+      } catch (err) {
+        if (!signal.aborted) {
+          setWarning(
+            err.status === 429
+              ? err.message
+              : "AI unavailable."
+          );
+        }
+      }
+    }, 750);
+
+    return () => {
+      clearTimeout(timer);
+
+      controller.abort();
+    };
+
+  }, [
+    description,
+    manual,
+    categories,
+    request,
+  ]);
+
+  // Save expense
 
   async function submit(event) {
-
     event.preventDefault();
 
-    if (busy) return;
+    if (busy || pending) return;
 
-    const form = event.currentTarget;
-
-    const fields = new FormData(form);
-
-    const amount = fields
-      .get("amount")
-      .trim();
-
-    const description = fields
-      .get("description")
-      .trim();
-
-    const category = fields.get("category");
-
-    // Validate amount
+    const amount =
+      amountInput.current.value.trim();
 
     if (
-
       !/^\d{1,9}(\.\d{1,2})?$/.test(amount) ||
-
       Number(amount) <= 0
-
     ) {
-
-      setError(
+      return setError(
         "Enter a positive amount with up to two decimal places."
       );
-
-      amountInput.current?.focus();
-
-      return;
-
     }
 
-    // Validate description
-
-    if (!description) {
-
-      setError(
-        "Enter a short description."
+    if (
+      !description.trim() ||
+      !categories.includes(category)
+    ) {
+      return setError(
+        "Enter a description and choose a category."
       );
-
-      form.elements
-        .namedItem("description")
-        .focus();
-
-      return;
-
     }
-
-    setError("");
 
     try {
-
       await onSave({
-
         amount,
-        description,
+        description: description.trim(),
         category,
-
       });
 
-      form.reset();
+      amountInput.current.value = "";
 
-      amountInput.current?.focus();
+      editDescription("");
+
+      setManual("");
+
+      setError("");
+
+      amountInput.current.focus();
 
     } catch (err) {
-
       setError(err.message);
-
     }
   }
 
-  // =========================================
-  // EXPENSE FORM UI
-  // =========================================
-
   return (
-
     <form
       className="pf-card pf-form"
       onSubmit={submit}
       onInput={() => setError("")}
     >
-
       <h2>
-
-        <Wallet
-          size={21}
-          aria-hidden="true"
-        />
-
+        <Wallet size={21} />
         New expense
-
       </h2>
 
-      {/* AMOUNT FIELD */}
+      {/* Amount */}
 
       <label htmlFor="amount">
         Amount
       </label>
 
       <div className="pf-field pf-amount">
-
-        <span aria-hidden="true">
-          ₹
-        </span>
+        <span>₹</span>
 
         <input
           ref={amountInput}
           name="amount"
           id="amount"
-          required
           type="number"
+          required
           min="0.01"
           step="0.01"
           max="999999999.99"
@@ -293,106 +326,248 @@ function ExpenseForm({
         />
 
         <small>INR</small>
-
       </div>
 
-      {/* DESCRIPTION FIELD */}
+      {/* Description */}
 
       <label htmlFor="description">
         Description
       </label>
 
       <div className="pf-field">
-
         <input
-          name="description"
           id="description"
+          name="description"
           maxLength={160}
           required
-          placeholder="What did you spend on?"
+          value={description}
+          onChange={(event) =>
+            editDescription(event.target.value)
+          }
+          placeholder="Lunch at Domino’s"
           readOnly={busy}
         />
-
       </div>
 
-      {/* CATEGORY DROPDOWN */}
+      {/* AI-powered category dropdown */}
 
       <label htmlFor="category">
         Category
       </label>
 
       <div className="pf-field pf-select">
-
         <select
           name="category"
           id="category"
-          defaultValue=""
           required
           disabled={busy}
-        >
+          value={category}
+          onChange={(event) => {
+            setManual(event.target.value);
 
-          <option value="" disabled>
-            Choose a category
+            setSuggestion("");
+
+            setWarning("");
+          }}
+        >
+          <option value="" disabled={!manual}>
+            Auto-suggest
           </option>
 
           {categories.map((name) => (
-
             <option key={name}>
               {name}
             </option>
-
           ))}
-
         </select>
 
         <ChevronDown
           size={17}
           aria-hidden="true"
         />
-
       </div>
 
-      {/* VALIDATION ERROR */}
+      {/* Submit button */}
+
+      <button
+        className="pf-add"
+        disabled={busy || pending}
+        type="submit"
+      >
+        <Plus size={19} />
+
+        {saving ? "Saving…" : "Add expense"}
+      </button>
+
+      {/* AI feedback */}
+
+      <p className="pf-ai-note" role="status">
+        {manual
+          ? "Manual category selected."
+
+          : pending
+          ? "Finding a category…"
+
+          : warning
+          ? warning + " Choose a category manually."
+
+          : suggestion
+          ? "AI suggested " +
+            suggestion +
+            ". You can change it."
+
+          : "Auto-suggest sends the description to Google Gemini. Choose a category first for manual entry."}
+      </p>
 
       {error && (
-
         <p
           className="pf-error"
           role="alert"
         >
           {error}
         </p>
-
       )}
-
-      {/* ADD EXPENSE BUTTON */}
-
-      <button
-        className="pf-add"
-        type="submit"
-        disabled={busy}
-      >
-
-        <Plus
-          size={19}
-          aria-hidden="true"
-        />
-
-        {saving
-          ? "Saving…"
-          : "Add expense"}
-
-      </button>
-
     </form>
-
   );
 }
 
 // =========================================
-// MAIN EXPENSE DASHBOARD
+// ASK POCKETFLOW — AI SPENDING ASSISTANT
 // =========================================
 
+function AskPocketFlow({
+  expenses,
+  today,
+  request,
+}) {
+  const [question, setQuestion] = useState("");
+
+  const [filter, setFilter] = useState(null);
+
+  const [loading, setLoading] = useState(false);
+
+  const [error, setError] = useState("");
+
+  async function ask(event) {
+    event.preventDefault();
+
+    if (!question.trim() || loading) return;
+
+    setLoading(true);
+
+    setError("");
+
+    setFilter(null);
+
+    try {
+      const result = await request(
+        "/ai/analyze",
+        {
+          method: "POST",
+
+          body: {
+            mode: "question",
+            text: question.trim(),
+          },
+        }
+      );
+
+      setFilter(result);
+
+    } catch (err) {
+      setError(err.message);
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const periods = {
+    today: "Today",
+    month: "This month",
+    all: "All time",
+  };
+
+  // Calculate totals using actual expense data
+
+  const matches = filter
+    ? expenses.filter((row) => {
+        if (row.category !== filter.category) {
+          return false;
+        }
+
+        const date = new Date(row.createdAt);
+
+        if (filter.period === "today") {
+          return (
+            date.toDateString() ===
+            today.toDateString()
+          );
+        }
+
+        if (filter.period === "month") {
+          return (
+            date.getFullYear() ===
+              today.getFullYear() &&
+            date.getMonth() ===
+              today.getMonth()
+          );
+        }
+
+        return filter.period === "all";
+      })
+    : [];
+
+  return (
+    <form
+      className="pf-card pf-ask"
+      onSubmit={ask}
+    >
+      <h2>Ask PocketFlow</h2>
+
+      <div>
+        <input
+          aria-label="Ask about your spending"
+          maxLength={160}
+          value={question}
+          readOnly={loading}
+          placeholder="How much did I spend on food this month?"
+          onChange={(event) => {
+            setQuestion(event.target.value);
+
+            setFilter(null);
+
+            setError("");
+          }}
+        />
+
+        <button
+          type="submit"
+          disabled={
+            loading || !question.trim()
+          }
+        >
+          {loading ? "Checking…" : "Ask"}
+        </button>
+      </div>
+
+      <p
+        className="pf-ai-note"
+        role="status"
+      >
+        {error ||
+          (filter
+            ? filter.category +
+              " · " +
+              periods[filter.period] +
+              " · " +
+              total(matches)
+
+            : "Gemini reads your question. PocketFlow calculates the total locally.")}
+      </p>
+    </form>
+  );
+}
 export default function Expenses({
   user,
   logo,
@@ -1046,14 +1221,18 @@ export default function Expenses({
               {/* ADD EXPENSE FORM */}
 
               <ExpenseForm
-                categories={categories}
+  categories={categories}
+  onSave={addExpense}
+  busy={busy}
+  saving={action === "save"}
+  request={request}
+/>
 
-                onSave={addExpense}
-
-                busy={busy}
-
-                saving={action === "save"}
-              />
+<AskPocketFlow
+  expenses={expenses}
+  today={today}
+  request={request}
+/>
 
               {/* EXPENSE HISTORY */}
 

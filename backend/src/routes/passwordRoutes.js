@@ -10,6 +10,7 @@ const {
 
 const {
   forgotPassword,
+  openReset,
   resetPassword,
 } = require("../controllers/passwordController");
 
@@ -69,6 +70,17 @@ router.post(
   byEmail,
 
   forgotPassword
+);
+
+router.get(
+  "/resetpassword/:id",
+
+  rateLimit({
+    ...limits,
+    limit: 30,
+  }),
+
+  openReset
 );
 
 router.post(

@@ -4,10 +4,15 @@ const {
 } = require("node:crypto");
 
 const { Op } = require("sequelize");
+const { isUUID } = require("validator");
 
 const db = require("../config/database");
 
 const User = require("../models/User");
+
+const Reset = require(
+  "../models/ForgotPasswordRequest"
+);
 
 const {
   hashPassword,
@@ -18,120 +23,188 @@ const {
   sendResetEmail,
 } = require("../services/brevoService");
 
+const invalid =
+  "This link is invalid or expired. Request a new one.";
+
 function digest(token) {
   return createHash("sha256")
     .update(token)
     .digest("hex");
 }
 
+function active(id) {
+  return {
+    id,
+    isActive: true,
+    expiresAt: {
+      [Op.gt]: new Date(),
+    },
+  };
+}
+
 async function forgotPassword(req, res) {
-  const email =
-    req.recoveryEmail.toLowerCase();
+  const email = req.recoveryEmail.toLowerCase();
+
+  const { v4 } = await import("uuid");
+
+  const id = v4();
+
+  const token = randomBytes(32).toString("hex");
+
+  const recipient = await db.transaction(
+    async (t) => {
+      const user = await User.findOne({
+        where: {
+          email,
+        },
+
+        attributes: [
+          "id",
+          "email",
+        ],
+
+        transaction: t,
+
+        lock: t.LOCK.UPDATE,
+      });
+
+      if (!user) {
+        return null;
+      }
+
+      await Reset.update(
+        {
+          isActive: false,
+        },
+        {
+          where: {
+            userId: user.id,
+            isActive: true,
+          },
+
+          transaction: t,
+        }
+      );
+
+      await Reset.create(
+        {
+          id,
+
+          userId: user.id,
+
+          tokenHash: digest(token),
+
+          expiresAt: new Date(
+            Date.now() + 15 * 60 * 1000
+          ),
+        },
+        {
+          transaction: t,
+        }
+      );
+
+      return user.email;
+    }
+  );
 
   res.status(202).json({
     message:
       "If the account exists, a reset link will be sent.",
   });
 
+  if (!recipient) {
+    return;
+  }
+
   try {
-    const token = randomBytes(32)
-      .toString("hex");
-
-    const resetTokenHash = digest(token);
-
-    const recipient = await db.transaction(
-      async (t) => {
-        const user = await User.findOne({
-          where: {
-            email,
-          },
-
-          attributes: [
-            "id",
-            "email",
-          ],
-
-          transaction: t,
-
-          lock: t.LOCK.UPDATE,
-        });
-
-        if (!user) {
-          return null;
-        }
-
-        await user.update(
-          {
-            resetTokenHash,
-
-            resetExpiresAt: new Date(
-              Date.now() + 15 * 60 * 1000
-            ),
-          },
-          {
-            transaction: t,
-          }
-        );
-
-        return user.email;
-      }
+    await sendResetEmail(
+      recipient,
+      id,
+      token
     );
-
-    if (!recipient) return;
-
-    try {
-      await sendResetEmail(
-        recipient,
-        token
-      );
-
-    } catch (err) {
-      await db.transaction((t) =>
-        User.update(
-          {
-            resetTokenHash: null,
-            resetExpiresAt: null,
-          },
-          {
-            where: {
-              resetTokenHash,
-            },
-
-            transaction: t,
-          }
-        )
-      );
-
-      throw err;
-    }
-
   } catch (err) {
     console.error(
-      "Reset request failed:",
-      err.status ||
-        err.original?.code ||
-        err.name
+      "Reset email failed",
+      err.status || err.name
+    );
+
+    await db.transaction((t) =>
+      Reset.update(
+        {
+          isActive: false,
+        },
+        {
+          where: {
+            id,
+          },
+
+          transaction: t,
+        }
+      )
     );
   }
 }
 
+async function openReset(req, res) {
+  const { id } = req.params;
+
+  res.set("Cache-Control", "no-store");
+
+  res.set(
+    "Referrer-Policy",
+    "no-referrer"
+  );
+
+  const row =
+    isUUID(id, "4") &&
+    await Reset.findOne({
+      where: active(id),
+
+      attributes: ["id"],
+    });
+
+  if (!row) {
+    return res
+      .status(410)
+      .type("text")
+      .send(invalid);
+  }
+
+  const target = new URL(
+    "/reset-password",
+    process.env.FRONTEND_URL
+  );
+
+  target.searchParams.set(
+    "requestId",
+    row.id
+  );
+
+  return res.redirect(
+    303,
+    target.href
+  );
+}
+
 async function resetPassword(req, res) {
   const {
+    requestId,
     token,
     password,
   } = req.body || {};
 
-  const invalid = () =>
+  const reject = () =>
     res.status(400).json({
-      message:
-        "This link is invalid or expired. Request a new one.",
+      message: invalid,
     });
 
   if (
+    typeof requestId !== "string" ||
+    !isUUID(requestId, "4") ||
     typeof token !== "string" ||
     !/^[a-f0-9]{64}$/.test(token)
   ) {
-    return invalid();
+    return reject();
   }
 
   if (
@@ -140,45 +213,36 @@ async function resetPassword(req, res) {
     [...password].length < 15
   ) {
     return res.status(400).json({
-      message:
-        "Use at least 15 characters.",
+      message: "Use at least 15 characters.",
     });
   }
 
-  const resetTokenHash = digest(token);
+  const tokenHash = digest(token);
 
-  const user = await User.findOne({
-    attributes: [
-      "id",
-      "email",
-    ],
-
+  const row = await Reset.findOne({
     where: {
-      resetTokenHash,
-
-      resetExpiresAt: {
-        [Op.gt]: new Date(),
-      },
+      ...active(requestId),
+      tokenHash,
     },
+
+    attributes: ["userId"],
   });
 
-  if (!user) {
-    return invalid();
+  if (!row) {
+    return reject();
   }
 
   const passwordHash =
     await hashPassword(password);
 
-  const changed = await db.transaction(
+  const email = await db.transaction(
     async (t) => {
-      const row = await User.findByPk(
-        user.id,
+      const user = await User.findByPk(
+        row.userId,
         {
           attributes: [
             "id",
             "email",
-            "resetTokenHash",
-            "resetExpiresAt",
             "sessionVersion",
           ],
 
@@ -188,70 +252,74 @@ async function resetPassword(req, res) {
         }
       );
 
-      if (
-        !row ||
-        row.email !== user.email ||
-        row.resetTokenHash !== resetTokenHash ||
-        !row.resetExpiresAt ||
-        row.resetExpiresAt.getTime() <= Date.now()
-      ) {
-        return false;
+      if (!user) {
+        return null;
       }
 
-      await row.update(
+      const [count] = await Reset.update(
+        {
+          isActive: false,
+        },
+        {
+          where: {
+            ...active(requestId),
+
+            userId: user.id,
+
+            tokenHash,
+          },
+
+          transaction: t,
+        }
+      );
+
+      if (count !== 1) {
+        return null;
+      }
+
+      await user.update(
         {
           passwordHash,
 
-          resetTokenHash: null,
-
-          resetExpiresAt: null,
-
           sessionVersion:
-            row.sessionVersion + 1,
+            user.sessionVersion + 1,
         },
         {
           transaction: t,
         }
       );
 
-      return true;
+      return user.email;
     }
   );
 
-  if (!changed) {
-    return invalid();
+  if (!email) {
+    return reject();
   }
 
-  res.status(200).json({
+  res.json({
     message:
       "Password updated. Log in with your new password.",
   });
 
   try {
     await sendEmail(
-      user.email,
+      email,
 
       "Your PocketFlow password changed",
 
-      [
-        "Hello,",
-        "",
-        "Your PocketFlow password was successfully reset.",
-        "",
-        "If this wasn't you, secure your email and recover your account immediately.",
-        "",
-        "PocketFlow",
-      ].join("\n")
+      "Your password was reset. If this wasn't you, secure your email and recover your account immediately."
     );
-
-  } catch {
+  } catch (err) {
     console.error(
-      "Password changed, but the notification email failed."
+      "Confirmation email failed",
+      err.status || err.name
     );
   }
 }
 
 module.exports = {
   forgotPassword,
+  openReset,
   resetPassword,
 };

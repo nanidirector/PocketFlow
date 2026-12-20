@@ -8,10 +8,15 @@ function PasswordField({ id, label, busy }) {
 
   return (
     <>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+      </label>
 
       <div className="control">
-        <LockKeyhole size={19} aria-hidden="true" />
+        <LockKeyhole
+          size={19}
+          aria-hidden="true"
+        />
 
         <input
           id={id}
@@ -29,7 +34,11 @@ function PasswordField({ id, label, busy }) {
           aria-label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`}
           onClick={() => setShow(!show)}
         >
-          {show ? <EyeOff size={19} /> : <Eye size={19} />}
+          {show ? (
+            <EyeOff size={19} />
+          ) : (
+            <Eye size={19} />
+          )}
         </button>
       </div>
 
@@ -39,16 +48,25 @@ function PasswordField({ id, label, busy }) {
 }
 
 export default function ResetPassword() {
+  const [requestId] = useState(() =>
+    new URLSearchParams(
+      window.location.search
+    ).get("requestId")
+  );
+
   const [token, setToken] = useState(
     () => window.location.hash.slice(1)
   );
 
   const [busy, setBusy] = useState(false);
+
   const [error, setError] = useState("");
+
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    document.title = "Reset password | PocketFlow";
+    document.title =
+      "Reset password | PocketFlow";
 
     window.history.replaceState(
       null,
@@ -62,16 +80,27 @@ export default function ResetPassword() {
 
     if (busy) return;
 
-    const fields = new FormData(event.currentTarget);
+    const fields = new FormData(
+      event.currentTarget
+    );
 
     const password = fields.get("newPassword");
 
-    if (!password?.trim() || [...password].length < 15) {
-      return setError("Use at least 15 characters.");
+    if (
+      !password?.trim() ||
+      [...password].length < 15
+    ) {
+      return setError(
+        "Use at least 15 characters."
+      );
     }
 
-    if (password !== fields.get("confirmPassword")) {
-      return setError("The passwords do not match.");
+    if (
+      password !== fields.get("confirmPassword")
+    ) {
+      return setError(
+        "The passwords do not match."
+      );
     }
 
     setBusy(true);
@@ -81,6 +110,7 @@ export default function ResetPassword() {
       const { data } = await axios.post(
         "/password/resetpassword",
         {
+          requestId,
           token,
           password,
         },
@@ -90,28 +120,37 @@ export default function ResetPassword() {
       );
 
       if (!data?.message) {
-        return setError("Check the reset API and Vite proxy.");
+        return setError(
+          "Check the reset API and Vite proxy."
+        );
       }
 
       clearToken();
-      setToken("");
-      setDone(true);
 
+      setToken("");
+
+      setDone(true);
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Unable to update your password. Try again."
+          "Unable to update your password. Try again."
       );
     } finally {
       setBusy(false);
     }
   }
 
-  if (done || !/^[a-f0-9]{64}$/.test(token)) {
+  if (
+    done ||
+    !requestId ||
+    !/^[a-f0-9]{64}$/.test(token)
+  ) {
     return (
       <>
         <h1>
-          {done ? "Password updated" : "Reopen your email"}
+          {done
+            ? "Password updated"
+            : "Reopen your email"}
         </h1>
 
         <p className="intro" role="status">
@@ -163,12 +202,16 @@ export default function ResetPassword() {
           type="submit"
           disabled={busy}
         >
-          {busy ? "Updating…" : "Update password"}
+          {busy
+            ? "Updating…"
+            : "Update password"}
         </button>
       </form>
 
       <p className="note">
-        <a href="/login">Back to log in</a>
+        <a href="/login">
+          Back to log in
+        </a>
       </p>
     </>
   );

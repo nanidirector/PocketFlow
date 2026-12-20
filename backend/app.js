@@ -36,6 +36,10 @@ const aiRoutes = require("./src/routes/aiRoutes");
 
 const passwordRoutes = require("./src/routes/passwordRoutes");
 
+const ForgotPasswordRequest = require(
+  "./src/models/ForgotPasswordRequest"
+);
+
 const app = express();
 
 const host = "127.0.0.1";
@@ -229,7 +233,7 @@ app.use(
 
 app.use("/api/ai", aiRoutes);
 
-app.use("/password", passwordRoutes);
+app.use("/password",  require("./src/routes/passwordRoutes"));
 
 // GET /api/health
 
@@ -281,6 +285,8 @@ async function start() {
   // expenses and orders reference users.
 
   await User.sync();
+
+  await ForgotPasswordRequest.sync();
 
   await Expense.sync();
 

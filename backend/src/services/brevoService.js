@@ -68,7 +68,7 @@ async function sendEmail(
   return data.messageId;
 }
 
-async function sendResetEmail(to, token) {
+async function sendResetEmail(to, id, token) {
   const base = new URL(
     process.env.FRONTEND_URL
   );
@@ -87,7 +87,12 @@ async function sendResetEmail(to, token) {
     );
   }
 
-const link = base.origin + "/reset-password#" + token;
+const link =
+  base.origin +
+  "/password/resetpassword/" +
+  id +
+  "#" +
+  token;
 
   const html = `
     <div style="

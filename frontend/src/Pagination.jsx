@@ -266,13 +266,7 @@ export default function Pagination({
               : "0 expenses"}
           </span>
 
-          <button
-            type="button"
-            disabled={disabled || page <= 1}
-            onClick={() => go(1)}
-          >
-            First
-          </button>
+          
 
           <button
             type="button"
@@ -294,13 +288,7 @@ export default function Pagination({
             Next
           </button>
 
-          <button
-            type="button"
-            disabled={disabled || page >= last}
-            onClick={() => go(last)}
-          >
-            Last
-          </button>
+          
         </>
       )}
     </nav>

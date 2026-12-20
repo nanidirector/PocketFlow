@@ -7,7 +7,7 @@ import {
 
 import {
   CalendarDays,
-  ChevronDown,
+  Sparkles,
   LogOut,
   Plus,
   Wallet,
@@ -21,24 +21,16 @@ import {
 
 import ExpenseHistory from "./ExpenseHistory.jsx";
 
-import "./expenses.css";
-
 import PremiumButton, {
   clearCheckout,
 } from "./PremiumButton.jsx";
 
-// =========================================
-// CURRENCY FORMATTER
-// =========================================
+import "./expenses.css";
 
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
 });
-
-// =========================================
-// DATE FORMATTER
-// =========================================
 
 const calendar = new Intl.DateTimeFormat("en-IN", {
   weekday: "long",
@@ -51,97 +43,59 @@ function money(amount) {
   return currency.format(Number(amount));
 }
 
-// =========================================
-// CALCULATE EXPENSE TOTAL
-// =========================================
-
 function total(rows) {
-
   const paise = rows.reduce((sum, row) => {
-
-    const [whole, fraction = ""] =
-      String(row.amount).split(".");
+    const [whole, fraction = ""] = String(
+      row.amount
+    ).split(".");
 
     return (
-
       sum +
-
       Number(whole) * 100 +
-
       Number(fraction.padEnd(2, "0"))
-
     );
-
   }, 0);
 
   return money(paise / 100);
 }
 
-// =========================================
-// EXPENSE SUMMARY COMPONENT
-// =========================================
-
 function Summary({ expenses, today }) {
-
   const month = expenses.filter((row) => {
-
     const date = new Date(row.createdAt);
 
     return (
-
       date.getFullYear() === today.getFullYear() &&
-
       date.getMonth() === today.getMonth()
-
     );
-
   });
 
   const day = month.filter(
-
     (row) =>
-
       new Date(row.createdAt).getDate() ===
       today.getDate()
-
   );
 
   return (
-
     <section
       className="pf-summary"
       aria-label="Spending totals"
     >
-
       {[
         ["Spent today", day],
         ["This month", month],
       ].map(([label, rows]) => (
-
         <div key={label}>
-
           <p>{label}</p>
 
-          <strong>
-            {total(rows)}
-          </strong>
+          <strong>{total(rows)}</strong>
 
           <span>
-
             {rows.length}{" "}
-
-            {rows.length === 1
-              ? "expense"
-              : "expenses"}
-
+            {rows.length === 1 ? "expense" : "expenses"}
           </span>
-
         </div>
-
       ))}
-
     </section>
-
   );
 }
 
@@ -152,104 +106,74 @@ function ExpenseForm({
   saving,
   request,
 }) {
-  const amountInput = useRef(null);
-
+  const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
-
-  const [manual, setManual] = useState("");
-
-  const [suggestion, setSuggestion] = useState("");
-
-  const [warning, setWarning] = useState("");
-
+  const [result, setResult] = useState(null);
   const [error, setError] = useState("");
 
-  const category = manual || suggestion;
+  const amountInput = useRef(null);
 
-  const pending = Boolean(
-    description.trim() &&
-    !category &&
-    !warning
-  );
+  const text = description.trim();
 
-  function editDescription(value) {
-    setDescription(value);
+  const current =
+    result?.text === text ? result : null;
 
-    setSuggestion("");
+  const category = current?.category || "";
 
-    setWarning("");
-  }
-
-  // Automatically categorize expenses
+  const pending = Boolean(text && !current);
 
   useEffect(() => {
-    const text = description.trim();
-
-    if (!text || manual) return;
+    if (!text || current) return;
 
     const controller = new AbortController();
 
     const { signal } = controller;
 
-    // Wait until the user pauses typing
-
     const timer = setTimeout(async () => {
       try {
-        const result = await request(
-          "/ai/analyze",
-          {
-            method: "POST",
-
-            body: {
-              mode: "category",
-              text,
-            },
-
-            signal,
-          }
-        );
+        const data = await request("/ai/analyze", {
+          method: "POST",
+          body: {
+            mode: "category",
+            text,
+          },
+          signal,
+        });
 
         if (signal.aborted) return;
 
-        if (!categories.includes(result.category)) {
-          throw new Error("Unknown category");
-        }
-
-        setSuggestion(result.category);
-
-      } catch (err) {
-        if (!signal.aborted) {
-          setWarning(
-            err.status === 429
-              ? err.message
-              : "AI unavailable."
+        if (!categories.includes(data?.category)) {
+          throw new Error(
+            "The AI returned an unknown category."
           );
         }
+
+        setResult({
+          text,
+          category: data.category,
+        });
+      } catch (err) {
+        if (!signal.aborted) {
+          setResult({
+            text,
+            error:
+              err.message ||
+              "Could not detect the category.",
+          });
+        }
       }
-    }, 750);
+    }, 650);
 
     return () => {
       clearTimeout(timer);
-
       controller.abort();
     };
-
-  }, [
-    description,
-    manual,
-    categories,
-    request,
-  ]);
-
-  // Save expense
+  }, [text, current, categories, request]);
 
   async function submit(event) {
     event.preventDefault();
 
-    if (busy || pending) return;
-
-    const amount =
-      amountInput.current.value.trim();
+    if (busy || !text || !category) return;
 
     if (
       !/^\d{1,9}(\.\d{1,2})?$/.test(amount) ||
@@ -260,32 +184,19 @@ function ExpenseForm({
       );
     }
 
-    if (
-      !description.trim() ||
-      !categories.includes(category)
-    ) {
-      return setError(
-        "Enter a description and choose a category."
-      );
-    }
-
     try {
       await onSave({
         amount,
-        description: description.trim(),
+        description: text,
         category,
       });
 
-      amountInput.current.value = "";
-
-      editDescription("");
-
-      setManual("");
-
+      setAmount("");
+      setDescription("");
+      setResult(null);
       setError("");
 
-      amountInput.current.focus();
-
+      amountInput.current?.focus();
     } catch (err) {
       setError(err.message);
     }
@@ -302,8 +213,6 @@ function ExpenseForm({
         New expense
       </h2>
 
-      {/* Amount */}
-
       <label htmlFor="amount">
         Amount
       </label>
@@ -313,8 +222,8 @@ function ExpenseForm({
 
         <input
           ref={amountInput}
-          name="amount"
           id="amount"
+          name="amount"
           type="number"
           required
           min="0.01"
@@ -323,12 +232,14 @@ function ExpenseForm({
           inputMode="decimal"
           placeholder="0.00"
           readOnly={busy}
+          value={amount}
+          onChange={(e) =>
+            setAmount(e.target.value)
+          }
         />
 
         <small>INR</small>
       </div>
-
-      {/* Description */}
 
       <label htmlFor="description">
         Description
@@ -338,246 +249,84 @@ function ExpenseForm({
         <input
           id="description"
           name="description"
-          maxLength={160}
+          type="text"
           required
-          value={description}
-          onChange={(event) =>
-            editDescription(event.target.value)
-          }
-          placeholder="Lunch at Domino’s"
+          maxLength={160}
+          placeholder="Lunch at Domino's"
+          autoComplete="off"
           readOnly={busy}
+          value={description}
+          onChange={(e) => {
+            setDescription(e.target.value);
+
+            if (e.target.value.trim() !== text) {
+              setResult(null);
+            }
+          }}
         />
       </div>
 
-      {/* AI-powered category dropdown */}
-
       <label htmlFor="category">
-        Category
+        AI category
       </label>
 
-      <div className="pf-field pf-select">
-        <select
-          name="category"
-          id="category"
-          required
-          disabled={busy}
-          value={category}
-          onChange={(event) => {
-            setManual(event.target.value);
-
-            setSuggestion("");
-
-            setWarning("");
-          }}
-        >
-          <option value="" disabled={!manual}>
-            Auto-suggest
-          </option>
-
-          {categories.map((name) => (
-            <option key={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-
-        <ChevronDown
+      <output
+        id="category"
+        className="pf-field pf-auto-category"
+        aria-live="polite"
+      >
+        <Sparkles
           size={17}
           aria-hidden="true"
         />
-      </div>
 
-      {/* Submit button */}
+        {category ||
+          (pending
+            ? "Detecting…"
+            : current?.error
+)}
+      </output>
 
       <button
         className="pf-add"
-        disabled={busy || pending}
         type="submit"
+        disabled={busy || !category}
       >
         <Plus size={19} />
 
         {saving ? "Saving…" : "Add expense"}
       </button>
 
-      {/* AI feedback */}
+      {current?.error ? (
+        <p className="pf-error" role="alert">
+          {current.error}{" "}
 
-      <p className="pf-ai-note" role="status">
-        {manual
-          ? "Manual category selected."
-
-          : pending
-          ? "Finding a category…"
-
-          : warning
-          ? warning + " Choose a category manually."
-
-          : suggestion
-          ? "AI suggested " +
-            suggestion +
-            ". You can change it."
-
-          : "Auto-suggest sends the description to Google Gemini. Choose a category first for manual entry."}
-      </p>
-
-      {error && (
-        <p
-          className="pf-error"
-          role="alert"
-        >
+          <button
+            type="button"
+            className="pf-ai-retry"
+            onClick={() => setResult(null)}
+          >
+            Try again
+          </button>
+        </p>
+      ) : error ? (
+        <p className="pf-error" role="alert">
           {error}
+        </p>
+      ) : (
+        <p className="pf-ai-note">
+          Gemini uses your description to choose a category.
         </p>
       )}
     </form>
   );
 }
 
-// =========================================
-// ASK POCKETFLOW — AI SPENDING ASSISTANT
-// =========================================
-
-function AskPocketFlow({
-  expenses,
-  today,
-  request,
-}) {
-  const [question, setQuestion] = useState("");
-
-  const [filter, setFilter] = useState(null);
-
-  const [loading, setLoading] = useState(false);
-
-  const [error, setError] = useState("");
-
-  async function ask(event) {
-    event.preventDefault();
-
-    if (!question.trim() || loading) return;
-
-    setLoading(true);
-
-    setError("");
-
-    setFilter(null);
-
-    try {
-      const result = await request(
-        "/ai/analyze",
-        {
-          method: "POST",
-
-          body: {
-            mode: "question",
-            text: question.trim(),
-          },
-        }
-      );
-
-      setFilter(result);
-
-    } catch (err) {
-      setError(err.message);
-
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const periods = {
-    today: "Today",
-    month: "This month",
-    all: "All time",
-  };
-
-  // Calculate totals using actual expense data
-
-  const matches = filter
-    ? expenses.filter((row) => {
-        if (row.category !== filter.category) {
-          return false;
-        }
-
-        const date = new Date(row.createdAt);
-
-        if (filter.period === "today") {
-          return (
-            date.toDateString() ===
-            today.toDateString()
-          );
-        }
-
-        if (filter.period === "month") {
-          return (
-            date.getFullYear() ===
-              today.getFullYear() &&
-            date.getMonth() ===
-              today.getMonth()
-          );
-        }
-
-        return filter.period === "all";
-      })
-    : [];
-
-  return (
-    <form
-      className="pf-card pf-ask"
-      onSubmit={ask}
-    >
-      <h2>Ask PocketFlow</h2>
-
-      <div>
-        <input
-          aria-label="Ask about your spending"
-          maxLength={160}
-          value={question}
-          readOnly={loading}
-          placeholder="How much did I spend on food this month?"
-          onChange={(event) => {
-            setQuestion(event.target.value);
-
-            setFilter(null);
-
-            setError("");
-          }}
-        />
-
-        <button
-          type="submit"
-          disabled={
-            loading || !question.trim()
-          }
-        >
-          {loading ? "Checking…" : "Ask"}
-        </button>
-      </div>
-
-      <p
-        className="pf-ai-note"
-        role="status"
-      >
-        {error ||
-          (filter
-            ? filter.category +
-              " · " +
-              periods[filter.period] +
-              " · " +
-              total(matches)
-
-            : "Gemini reads your question. PocketFlow calculates the total locally.")}
-      </p>
-    </form>
-  );
-}
 export default function Expenses({
   user,
   logo,
   onExit,
 }) {
-
-  // =========================================
-  // STATE MANAGEMENT
-  // =========================================
-
   const [expenses, setExpenses] = useState([]);
 
   const [categories, setCategories] = useState([]);
@@ -596,23 +345,15 @@ export default function Expenses({
     () => new Date()
   );
 
-  // Premium membership state
-
   const [isPremium, setPremium] = useState(
     user.isPremium === true
   );
-
-  // Current authenticated session
 
   const [sessionToken] = useState(getToken);
 
   const profileVersion = useRef(0);
 
   const busy = Boolean(action);
-
-  // =========================================
-  // USER PROFILE INITIALS
-  // =========================================
 
   const initials = user.name
     .trim()
@@ -622,118 +363,68 @@ export default function Expenses({
     .join("")
     .toUpperCase();
 
-  // =========================================
-  // AUTHENTICATED API REQUEST HANDLER
-  // =========================================
-
   const request = useCallback(
-
     async (path, options = {}) => {
-
-      // Ensure current account is unchanged
-
       if (
         !sessionToken ||
         getToken() !== sessionToken
       ) {
-
         onExit();
 
         throw new Error(
           "Your session changed. Please log in again."
         );
-
       }
 
       try {
-
-        // api.js automatically attaches JWT
-
         const data = await api(path, options);
 
         if (getToken() !== sessionToken) {
-
           throw new Error(
             "Your account changed. Refresh the page."
           );
-
         }
 
         return data;
-
       } catch (err) {
-
         if (
           err.status === 401 &&
           !options.signal?.aborted
         ) {
-
           onExit();
-
         }
 
         throw err;
-
       }
-
     },
-
     [sessionToken, onExit]
-
   );
 
-  // =========================================
-  // ACTIVATE PREMIUM MEMBERSHIP
-  // =========================================
-
   const activatePremium = useCallback(() => {
-
-    // Ignore older profile requests that
-    // started before payment succeeded.
-
     profileVersion.current += 1;
-
     setPremium(true);
-
   }, []);
 
-  // =========================================
-  // LOAD EXPENSES AND VERIFY SESSION
-  // =========================================
-
   useEffect(() => {
-
     const controller = new AbortController();
 
     const { signal } = controller;
 
-    // =======================================
-    // FETCH EXPENSES
-    // =======================================
-
     async function loadExpenses() {
-
       try {
-
-        const data = await request(
-          "/expenses",
-          { signal }
-        );
+        const data = await request("/expenses", {
+          signal,
+        });
 
         if (signal.aborted) return;
 
         if (
-
           !Array.isArray(data?.expenses) ||
-
           !Array.isArray(data?.categories)
-
         ) {
-
           throw new Error(
             "Could not read the expense list."
           );
-
         }
 
         setExpenses(data.expenses);
@@ -741,9 +432,7 @@ export default function Expenses({
         setCategories(data.categories);
 
         setStatus("ready");
-
       } catch (err) {
-
         if (
           signal.aborted ||
           err.status === 401
@@ -754,16 +443,10 @@ export default function Expenses({
         setError(err.message);
 
         setStatus("failed");
-
       }
     }
 
-    // =======================================
-    // CHECK SESSION ACROSS TABS
-    // =======================================
-
     function checkSession() {
-
       if (getToken() === sessionToken) {
         return true;
       }
@@ -773,12 +456,7 @@ export default function Expenses({
       return false;
     }
 
-    // =======================================
-    // REFRESH PREMIUM MEMBERSHIP STATUS
-    // =======================================
-
     async function refreshProfile() {
-
       if (!checkSession()) return;
 
       setToday(new Date());
@@ -786,14 +464,9 @@ export default function Expenses({
       const version = ++profileVersion.current;
 
       try {
-
-        const data = await request(
-
-          "/auth/me",
-
-          { signal }
-
-        );
+        const data = await request("/auth/me", {
+          signal,
+        });
 
         if (
           signal.aborted ||
@@ -802,60 +475,34 @@ export default function Expenses({
           return;
         }
 
-        // Verify current account
-
         if (data.user.id !== user.id) {
-
           window.location.reload();
-
           return;
-
         }
 
-        // Synchronize latest membership status
-
-        setPremium(
-          data.user.isPremium === true
-        );
-
+        setPremium(data.user.isPremium === true);
       } catch {
-        // Authentication errors are handled
-        // by the request function.
+        return;
       }
     }
 
-    // Initial expense loading
-
     loadExpenses();
 
-    // Automatically update date
-
-    const timer = setInterval(
-
-      () => setToday(new Date()),
-
-      60000
-
-    );
-
-    // Check profile when tab regains focus
+    const timer = setInterval(() => {
+      setToday(new Date());
+    }, 60000);
 
     window.addEventListener(
       "focus",
       refreshProfile
     );
 
-    // Detect login and logout in other tabs
-
     window.addEventListener(
       "storage",
       checkSession
     );
 
-    // Cleanup
-
     return () => {
-
       controller.abort();
 
       clearInterval(timer);
@@ -869,74 +516,42 @@ export default function Expenses({
         "storage",
         checkSession
       );
-
     };
-
-  }, [
-    request,
-    sessionToken,
-    user.id,
-  ]);
-
-  // =========================================
-  // AUTOMATIC TOAST REMOVAL
-  // =========================================
+  }, [request, sessionToken, user.id]);
 
   useEffect(() => {
-
     if (!notice) return;
 
-    const timer = setTimeout(
-
-      () => setNotice(""),
-
-      2700
-
-    );
+    const timer = setTimeout(() => {
+      setNotice("");
+    }, 2700);
 
     return () => clearTimeout(timer);
-
   }, [notice]);
 
-  // =========================================
-  // ADD EXPENSE
-  // =========================================
-
   async function addExpense(body) {
-
     setAction("save");
 
     setNotice("");
 
     try {
-
       const { expense } = await request(
-
         "/expenses",
-
         {
           method: "POST",
           body,
         }
-
       );
 
       if (!expense?.id) {
-
         throw new Error(
           "Could not confirm the save. Refresh before trying again."
         );
-
       }
 
-      // Add expense immediately to dashboard
-
       setExpenses((rows) => [
-
         expense,
-
         ...rows,
-
       ]);
 
       setToday(new Date());
@@ -944,26 +559,15 @@ export default function Expenses({
       setFilter("");
 
       setNotice(
-
         money(expense.amount) +
-
-        " added to your expenses."
-
+          " added to your expenses."
       );
-
     } finally {
-
       setAction("");
-
     }
   }
 
-  // =========================================
-  // DELETE EXPENSE
-  // =========================================
-
   async function deleteExpense(id) {
-
     if (busy) return;
 
     setAction("delete");
@@ -971,61 +575,36 @@ export default function Expenses({
     setNotice("");
 
     try {
-
       await request(
-
-        "/expenses/" +
-          encodeURIComponent(id),
-
+        "/expenses/" + encodeURIComponent(id),
         {
           method: "DELETE",
         }
-
       );
 
       setExpenses((rows) =>
-
-        rows.filter(
-          (row) => row.id !== id
-        )
-
+        rows.filter((row) => row.id !== id)
       );
 
       setNotice("Expense deleted.");
-
     } catch (err) {
-
       if (err.status !== 404) {
         throw err;
       }
 
-      // Remove unavailable expense from UI
-
       setExpenses((rows) =>
-
-        rows.filter(
-          (row) => row.id !== id
-        )
-
+        rows.filter((row) => row.id !== id)
       );
 
       setNotice(
         "This expense is no longer available."
       );
-
     } finally {
-
       setAction("");
-
     }
   }
 
-  // =========================================
-  // LOGOUT
-  // =========================================
-
   async function logout() {
-
     if (busy) return;
 
     if (getToken() !== sessionToken) {
@@ -1035,56 +614,26 @@ export default function Expenses({
     setAction("logout");
 
     try {
-
-      await api(
-
-        "/auth/logout",
-
-        {
-          method: "POST",
-          body: {},
-        }
-
-      );
-
+      await api("/auth/logout", {
+        method: "POST",
+        body: {},
+      });
     } catch {
-      // Local logout should work
-      // even when the backend is offline.
     } finally {
-
-      // Clear unfinished checkout details
-
       clearCheckout(user.id);
 
-      // Remove JWT
-
       if (getToken() === sessionToken) {
-
         clearToken();
-
       }
 
-      // Return to login page
-
       onExit();
-
     }
   }
 
-  // =========================================
-  // DASHBOARD UI
-  // =========================================
-
   return (
-
     <div className="pf-ledger">
-
-      {/* NAVIGATION BAR */}
-
       <header className="pf-bar">
-
         <div className="pf-wrap">
-
           {logo}
 
           <span
@@ -1103,7 +652,6 @@ export default function Expenses({
             onClick={logout}
             disabled={busy}
           >
-
             <LogOut
               size={16}
               aria-hidden="true"
@@ -1112,74 +660,43 @@ export default function Expenses({
             {action === "logout"
               ? "Logging out…"
               : "Log out"}
-
           </button>
-
         </div>
-
       </header>
 
-      {/* MAIN DASHBOARD */}
-
       <main className="pf-wrap">
-
-        {/* DASHBOARD HEADING */}
-
         <div className="pf-heading">
-
           <div>
-
-            <h1>
-              Daily expenses
-            </h1>
+            <h1>Daily expenses</h1>
 
             <p className="pf-date">
-
               <CalendarDays
                 size={16}
                 aria-hidden="true"
               />
 
               {calendar.format(today)}
-
             </p>
-
           </div>
-
-          {/* PREMIUM MEMBERSHIP BUTTON */}
 
           <PremiumButton
             key={user.id}
-
             userId={user.id}
-
             isPremium={isPremium}
-
             request={request}
-
             onActivated={activatePremium}
-
             disabled={busy}
           />
-
         </div>
 
-        {/* LOADING STATE */}
-
         {status === "loading" && (
-
           <p role="status">
             Loading your expenses…
           </p>
-
         )}
 
-        {/* ERROR STATE */}
-
         {status === "failed" && (
-
           <>
-
             <p
               className="pf-error"
               role="alert"
@@ -1188,96 +705,56 @@ export default function Expenses({
             </p>
 
             <button
+              type="button"
               className="pf-retry"
-
               onClick={() =>
                 window.location.reload()
               }
             >
-
               Try again
-
             </button>
-
           </>
-
         )}
 
-        {/* DASHBOARD CONTENT */}
-
         {status === "ready" && (
-
           <>
-
-            {/* EXPENSE SUMMARY */}
-
             <Summary
               expenses={expenses}
               today={today}
             />
 
             <div className="pf-grid">
-
-              {/* ADD EXPENSE FORM */}
-
               <ExpenseForm
-  categories={categories}
-  onSave={addExpense}
-  busy={busy}
-  saving={action === "save"}
-  request={request}
-/>
-
-<AskPocketFlow
-  expenses={expenses}
-  today={today}
-  request={request}
-/>
-
-              {/* EXPENSE HISTORY */}
+                request={request}
+                categories={categories}
+                onSave={addExpense}
+                busy={busy}
+                saving={action === "save"}
+              />
 
               <ExpenseHistory
                 expenses={expenses}
-
                 categories={categories}
-
                 filter={filter}
-
                 setFilter={setFilter}
-
                 onDelete={deleteExpense}
-
                 busy={busy}
-
                 money={money}
-
                 today={today}
               />
-
             </div>
-
           </>
-
         )}
-
       </main>
 
-      {/* TOAST NOTIFICATION */}
-
       {notice && (
-
         <div
           className="pf-toast"
           role="status"
         >
-
           {notice}
-
         </div>
-
       )}
-
     </div>
-
   );
 }

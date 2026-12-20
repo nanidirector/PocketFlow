@@ -34,6 +34,22 @@ const User = db.define(
       allowNull: false,
       defaultValue: "0.00",
     },
+    resetTokenHash: {
+  type: DataTypes.CHAR(64),
+  allowNull: true,
+  unique: true,
+},
+
+resetExpiresAt: {
+  type: DataTypes.DATE(3),
+  allowNull: true,
+},
+
+sessionVersion: {
+  type: DataTypes.INTEGER,
+  allowNull: false,
+  defaultValue: 0,
+},
   },
 
   {
@@ -62,26 +78,33 @@ const User = db.define(
 
     // DEFAULT QUERY SECURITY
 
-    defaultScope: {
-      attributes: {
-        exclude: ["passwordHash"],
-      },
-    },
+   defaultScope: {
+  attributes: {
+    exclude: [
+      "passwordHash",
+      "resetTokenHash",
+      "resetExpiresAt",
+      "sessionVersion",
+    ],
+  },
+},
 
     // LOGIN QUERY
 
     scopes: {
-      forLogin: {
-        attributes: [
-          "id",
-          "name",
-          "email",
-          "passwordHash",
-          "isPremium",
-        ],
-      },
-    },
+  forLogin: {
+    attributes: [
+      "id",
+      "name",
+      "email",
+      "passwordHash",
+      "isPremium",
+      "sessionVersion",
+    ],
+  },
+},
   }
 );
+
 
 module.exports = User;

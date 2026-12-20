@@ -1,9 +1,8 @@
 const jwt = require("jsonwebtoken");
-const { randomUUID } = require("node:crypto");
 
-// =========================================
-// JWT CONFIGURATION
-// =========================================
+const {
+  randomUUID,
+} = require("node:crypto");
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -13,7 +12,6 @@ const JWT_ISSUER = "pocketflow-api";
 
 const JWT_AUDIENCE = "pocketflow-web";
 
-// Validate secret key
 if (
   !JWT_SECRET ||
   !/^[a-fA-F0-9]{64}$/.test(JWT_SECRET)
@@ -23,16 +21,36 @@ if (
   );
 }
 
-const secretKey = Buffer.from(JWT_SECRET, "hex");
+const secretKey = Buffer.from(
+  JWT_SECRET,
+  "hex"
+);
 
-// =========================================
-// GENERATE ACCESS TOKEN
-// =========================================
+function validSession(userId, version) {
+  return (
+    Number.isSafeInteger(userId) &&
+    userId > 0 &&
+    Number.isSafeInteger(version) &&
+    version >= 0
+  );
+}
 
 function generateAccessToken(user) {
+  if (
+    !validSession(
+      user?.id,
+      user?.sessionVersion
+    )
+  ) {
+    throw new Error(
+      "Login requires a valid user ID and sessionVersion."
+    );
+  }
+
   return jwt.sign(
     {
       userId: user.id,
+      sessionVersion: user.sessionVersion,
       name: user.name,
     },
 
@@ -48,10 +66,6 @@ function generateAccessToken(user) {
   );
 }
 
-// =========================================
-// VERIFY ACCESS TOKEN
-// =========================================
-
 function verifyAccessToken(token) {
   const decoded = jwt.verify(
     token,
@@ -63,11 +77,12 @@ function verifyAccessToken(token) {
     }
   );
 
-  // Validate the decoded user ID
   if (
-    !Number.isSafeInteger(decoded.userId) ||
-    decoded.userId <= 0 ||
-    !Number.isInteger(decoded.exp)
+    !validSession(
+      decoded.userId,
+      decoded.sessionVersion
+    ) ||
+    !Number.isSafeInteger(decoded.exp)
   ) {
     throw new jwt.JsonWebTokenError(
       "Invalid token payload"
@@ -76,10 +91,6 @@ function verifyAccessToken(token) {
 
   return decoded;
 }
-
-// =========================================
-// EXPORT FUNCTIONS
-// =========================================
 
 module.exports = {
   generateAccessToken,

@@ -34,6 +34,8 @@ const errorHandler = require(
 
 const aiRoutes = require("./src/routes/aiRoutes");
 
+const passwordRoutes = require("./src/routes/passwordRoutes");
+
 const app = express();
 
 const host = "127.0.0.1";
@@ -226,6 +228,8 @@ app.use(
 );
 
 app.use("/api/ai", aiRoutes);
+
+app.use("/password", passwordRoutes);
 
 // GET /api/health
 

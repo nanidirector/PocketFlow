@@ -147,7 +147,10 @@ async function login(req, res) {
 
   // Generate JWT
 
-  const token = await generateAccessToken(profile);
+  const token = await generateAccessToken({
+  ...profile,
+  sessionVersion: user.sessionVersion,
+});
 
   return res.status(200).json({
     message: "User login successful",

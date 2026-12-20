@@ -1,0 +1,338 @@
+.pfr {
+  --teal: #087e82;
+  --wash: #e4f7f4;
+
+  margin-top: 18px;
+}
+
+[data-night] .pfr {
+  --wash: #19383f;
+}
+
+.pfr-bar,
+.pfr-head,
+.pfr-tools,
+.pfr button,
+.pfr-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pfr-bar,
+.pfr dialog {
+  background: var(--px-card);
+
+  border: 1px solid var(--px-line);
+
+  color: var(--ink);
+
+  border-radius: 18px;
+}
+
+.pfr-bar {
+  flex-wrap: wrap;
+  padding: 14px 20px;
+}
+
+.pfr-bar > svg {
+  color: var(--px-violet);
+}
+
+.pfr button,
+.pfr input {
+  padding: 10px 14px;
+
+  border-radius: 10px;
+
+  background: var(--px-tint);
+
+  color: var(--px-violet);
+
+  font-size: 14px;
+  font-weight: 750;
+
+  justify-content: center;
+
+  transition:
+    background 0.2s ease,
+    filter 0.2s ease,
+    transform 0.2s ease;
+}
+
+.pfr-bar button,
+.pfr .pfr-save {
+  margin-left: auto;
+
+  background: #6042ce;
+
+  color: white;
+}
+
+.pfr button:disabled {
+  background: var(--px-tint);
+
+  color: var(--muted);
+
+  cursor: not-allowed;
+}
+
+.pfr button:enabled:hover {
+  filter: brightness(1.12);
+}
+
+.pfr dialog {
+  width: min(960px, 96vw);
+
+  max-height: 92dvh;
+
+  padding: 0 clamp(14px, 3vw, 32px) 28px;
+
+  box-shadow: 0 24px 96px #15103242;
+
+  overscroll-behavior: contain;
+}
+
+.pfr dialog::backdrop {
+  background: #17103588;
+
+  backdrop-filter: blur(5px);
+}
+
+.pfr-head {
+  position: sticky;
+
+  top: 0;
+
+  z-index: 1;
+
+  background: var(--px-card);
+
+  justify-content: space-between;
+
+  border-bottom: 1px solid var(--px-line);
+
+  padding: 20px 0;
+}
+
+.pfr-head small {
+  color: var(--px-violet);
+
+  font-size: 11px;
+  font-weight: 850;
+
+  letter-spacing: 1.5px;
+}
+
+.pfr h2 {
+  font-size: clamp(20px, 3vw, 28px);
+
+  letter-spacing: -0.8px;
+}
+
+.pfr h3 {
+  text-align: center;
+
+  margin: 24px 0 14px;
+
+  font-size: 16px;
+}
+
+.pfr p {
+  text-align: center;
+
+  color: var(--muted);
+
+  font-size: 14px;
+}
+
+.pfr-tools {
+  flex-wrap: wrap;
+
+  margin-top: 20px;
+}
+
+.pfr-tabs {
+  background: var(--px-tint);
+
+  gap: 2px;
+
+  border-radius: 12px;
+
+  padding: 3px;
+}
+
+.pfr-tabs button {
+  color: var(--muted);
+}
+
+.pfr-tabs [aria-pressed="true"] {
+  background: var(--px-card);
+
+  color: var(--px-violet);
+
+  box-shadow: 0 2px 5px #19193415;
+}
+
+.pfr-stats {
+  display: flex;
+
+  flex-wrap: wrap;
+
+  gap: 10px;
+
+  margin-bottom: 16px;
+}
+
+.pfr-stats div {
+  flex: 1 1 125px;
+
+  padding: 14px;
+
+  color: var(--muted);
+
+  background: var(--px-bg);
+
+  border-radius: 12px;
+
+  font-size: 13px;
+}
+
+.pfr-stats strong {
+  display: block;
+
+  margin-top: 4px;
+
+  color: var(--green);
+
+  font-size: clamp(16px, 2vw, 22px);
+
+  overflow-wrap: anywhere;
+}
+
+.pfr-stats div:nth-child(2) strong {
+  color: var(--red);
+}
+
+.pfr-stats div:last-child strong {
+  color: var(--px-violet);
+}
+
+.pfr-scroll {
+  overflow-x: auto;
+
+  border-radius: 10px;
+}
+
+.pfr table {
+  width: 100%;
+
+  border-collapse: collapse;
+
+  font-size: 13px;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.pfr th,
+.pfr td {
+  border-bottom: 1px solid var(--px-line);
+
+  padding: 10px 12px;
+
+  text-align: right;
+
+  white-space: nowrap;
+}
+
+.pfr th:first-child,
+.pfr td:first-child,
+.pfr .pfr-wide,
+.pfr .pfr-text {
+  text-align: left;
+}
+
+.pfr .pfr-text {
+  white-space: normal;
+
+  overflow-wrap: anywhere;
+
+  min-width: 130px;
+}
+
+.pfr-mobile {
+  display: none;
+}
+
+.pfr thead {
+  background: var(--teal);
+
+  color: white;
+}
+
+.pfr tbody tr {
+  transition: background 0.2s ease;
+}
+
+.pfr tbody tr:hover {
+  background: var(--px-tint);
+}
+
+.pfr .pfr-total {
+  background: var(--wash);
+
+  font-weight: 800;
+}
+
+.pfr tfoot .pfr-total {
+  background: var(--px-tint);
+
+  color: var(--px-violet);
+}
+
+@media (max-width: 660px) {
+  .pfr-bar button,
+  .pfr-tools > *,
+  .pfr button.pfr-save {
+    width: 100%;
+  }
+
+  .pfr-tabs button {
+    flex: 1;
+
+    font-size: 12px;
+
+    padding: 10px 4px;
+  }
+
+  .pfr dialog {
+    max-width: 100%;
+
+    padding-inline: 12px;
+  }
+
+  .pfr th,
+  .pfr td {
+    padding: 9px 5px;
+
+    font-size: 11px;
+  }
+
+  .pfr .pfr-wide {
+    display: none;
+  }
+
+  .pfr .pfr-text {
+    min-width: 94px;
+  }
+
+  .pfr-mobile {
+    display: block;
+
+    color: var(--muted);
+
+    font-size: 10px;
+
+    margin-top: 4px;
+  }
+}

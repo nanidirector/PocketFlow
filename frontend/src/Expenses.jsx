@@ -27,6 +27,8 @@ import PremiumButton, {
 
 import "./expenses.css";
 
+import Reports, { isIncome } from "./Reports.jsx";
+
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -719,9 +721,16 @@ export default function Expenses({
         {status === "ready" && (
           <>
             <Summary
-              expenses={expenses}
-              today={today}
-            />
+  expenses={expenses.filter(
+    (row) => !isIncome(row)
+  )}
+  today={today}
+/>
+
+<Reports
+  expenses={expenses}
+  isPremium={isPremium}
+/>
 
             <div className="pf-grid">
               <ExpenseForm

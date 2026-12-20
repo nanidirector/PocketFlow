@@ -1,34 +1,45 @@
 import { useEffect, useState } from "react";
 import { Plane } from "lucide-react";
+
 import Landing, { ThemeButton } from "./Landing.jsx";
 import Login from "./Login.jsx";
 import ResetPassword from "./ResetPassword.jsx";
 import Signup from "./Signup.jsx";
 import Expenses from "./Expenses.jsx";
+import { PageSizeProvider } from "./Pagination.jsx";
 import { LeaderboardPage } from "./Leaderboard.jsx";
 import { api, getToken } from "./api.js";
+
 import "./site.css";
 
-const path = window.location.pathname.replace(/\/+$/, "") || "/";
+const path =
+  window.location.pathname.replace(/\/+$/, "") || "/";
 
-const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(
+  window.location.search
+);
 
 const isReset =
   path === "/reset-password" ||
-  (path === "/login" &&
-    (params.has("reset") ||
-      /^#[a-f0-9]{64}$/.test(location.hash)));
+  (
+    path === "/login" &&
+    (
+      params.has("reset") ||
+      /^#[a-f0-9]{64}$/.test(location.hash)
+    )
+  );
 
 const board = path === "/leaderboard";
 
-const nextBoard = params.get("next") === "leaderboard";
+const nextBoard =
+  params.get("next") === "leaderboard";
 
 const titles = {
   "/": "Expense tracker",
   "/signup": "Sign up",
   "/login": "Log in",
   "/dashboard": "Daily expenses",
-  "/leaderboard": "Leaderboard",
+  "/leaderboard": "Leaderboard"
 };
 
 const title = isReset
@@ -48,7 +59,9 @@ document.documentElement.toggleAttribute(
 
 function exit() {
   location.replace(
-    board ? "/login?next=leaderboard" : "/login"
+    board
+      ? "/login?next=leaderboard"
+      : "/login"
   );
 }
 
@@ -60,8 +73,13 @@ export default function App() {
     path === "/signup" ||
     path === "/login"
   ) {
-    page = <AuthPage signup={path === "/signup"} />;
-  } else if (path === "/dashboard" || board) {
+    page = (
+      <AuthPage signup={path === "/signup"} />
+    );
+  } else if (
+    path === "/dashboard" ||
+    board
+  ) {
     page = <ProtectedPage />;
   }
 
@@ -75,6 +93,7 @@ export default function App() {
 
 function ProtectedPage() {
   const [user, setUser] = useState(null);
+
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -89,18 +108,24 @@ function ProtectedPage() {
     const { signal } = controller;
 
     function checkSession(event) {
-      if (event.persisted || token !== getToken()) {
+      if (
+        event.persisted ||
+        token !== getToken()
+      ) {
         location.reload();
       }
     }
 
     async function loadProfile() {
       try {
-        const data = await api("/auth/me", {
-          signal,
-        });
+        const data = await api(
+          "/auth/me",
+          { signal }
+        );
 
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
 
         if (getToken() !== token) {
           return location.reload();
@@ -110,13 +135,18 @@ function ProtectedPage() {
           throw new Error("Invalid profile.");
         }
 
-        if (board && !data.user.isPremium) {
+        if (
+          board &&
+          !data.user.isPremium
+        ) {
           return location.replace("/dashboard");
         }
 
         setUser(data.user);
       } catch (err) {
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
 
         if (err.status === 401) {
           return exit();
@@ -126,8 +156,15 @@ function ProtectedPage() {
       }
     }
 
-    window.addEventListener("storage", checkSession);
-    window.addEventListener("pageshow", checkSession);
+    window.addEventListener(
+      "storage",
+      checkSession
+    );
+
+    window.addEventListener(
+      "pageshow",
+      checkSession
+    );
 
     loadProfile();
 
@@ -157,7 +194,9 @@ function ProtectedPage() {
               Couldn’t load your account.
             </p>
 
-            <button onClick={() => location.reload()}>
+            <button
+              onClick={() => location.reload()}
+            >
               Try again
             </button>
           </>
@@ -180,16 +219,21 @@ function ProtectedPage() {
   }
 
   return (
-    <Expenses
-      user={user}
-      logo={
-        <>
-          <Brand />
-          <ThemeButton />
-        </>
-      }
-      onExit={exit}
-    />
+    <PageSizeProvider
+      key={user.id}
+      userId={user.id}
+    >
+      <Expenses
+        user={user}
+        logo={
+          <>
+            <Brand />
+            <ThemeButton />
+          </>
+        }
+        onExit={exit}
+      />
+    </PageSizeProvider>
   );
 }
 
@@ -567,7 +611,6 @@ const styles = `
     content: "";
     position: absolute;
     inset: 0;
-
     background:
       linear-gradient(
         #ffffff12 1px,
@@ -578,9 +621,7 @@ const styles = `
         #ffffff12 1px,
         transparent 1px
       );
-
     background-size: 58px 58px;
-
     mask-image: linear-gradient(
       black,
       transparent 47%

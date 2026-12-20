@@ -1,4 +1,11 @@
-import { useRef, useState, useMemo } from "react";
+import {
+  useRef,
+  useState,
+} from "react";
+
+import Pagination, {
+  useExpensePage,
+} from "./Pagination.jsx";
 
 import {
   ChartNoAxesCombined,
@@ -9,20 +16,28 @@ import {
 
 import "./reports.css";
 
-const dateFormat = new Intl.DateTimeFormat("en-IN", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-});
+const dateFormat = new Intl.DateTimeFormat(
+  "en-IN",
+  {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }
+);
 
-const currency = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-});
+const currency = new Intl.NumberFormat(
+  "en-IN",
+  {
+    style: "currency",
+    currency: "INR",
+  }
+);
 
-const money = (n) => currency.format(n / 100);
+const money = (n) =>
+  currency.format(n / 100);
 
-const pad = (n) => String(n).padStart(2, "0");
+const pad = (n) =>
+  String(n).padStart(2, "0");
 
 function dateKey(d) {
   return [
@@ -40,7 +55,9 @@ function display(day) {
 
 export function isIncome(row) {
   return /^(income|salary)$/i.test(
-    String(row.type || row.category).trim()
+    String(
+      row.type || row.category
+    ).trim()
   );
 }
 
@@ -56,14 +73,20 @@ function prepare(expenses) {
       return {
         ...row,
 
-        day: dateKey(new Date(row.createdAt)),
+        day: new Date(
+          row.createdAt
+        ).toLocaleDateString("sv-SE", {
+          timeZone: "Asia/Kolkata",
+        }),
 
         income: income ? amount : 0,
 
         expense: income ? 0 : amount,
       };
     })
-    .sort((a, b) => a.day.localeCompare(b.day));
+    .sort((a, b) =>
+      a.day.localeCompare(b.day)
+    );
 }
 
 function period(mode, day) {
@@ -72,10 +95,16 @@ function period(mode, day) {
   }
 
   if (mode === "Daily") {
-    return [day, day, display(day)];
+    return [
+      day,
+      day,
+      display(day),
+    ];
   }
 
-  const d = new Date(day + "T12:00:00");
+  const d = new Date(
+    day + "T12:00:00"
+  );
 
   if (mode === "Monthly") {
     const month = day.slice(0, 7);
@@ -99,7 +128,8 @@ function period(mode, day) {
   }
 
   d.setDate(
-    d.getDate() - ((d.getDay() + 6) % 7)
+    d.getDate() -
+      ((d.getDay() + 6) % 7)
   );
 
   const start = dateKey(d);
@@ -119,7 +149,10 @@ function groups(rows, length) {
   const map = new Map();
 
   for (const row of rows) {
-    const key = row.day.slice(0, length);
+    const key = row.day.slice(
+      0,
+      length
+    );
 
     if (!map.has(key)) {
       map.set(key, []);
@@ -157,7 +190,11 @@ function saveCSV(rows, name) {
       ? "'" + text
       : text;
 
-    return '"' + safe.replaceAll('"', '""') + '"';
+    return (
+      '"' +
+      safe.replaceAll('"', '""') +
+      '"'
+    );
   }
 
   const data = [
@@ -174,14 +211,19 @@ function saveCSV(rows, name) {
       r.day,
       r.description,
       r.category,
+
       (r.income / 100).toFixed(2),
+
       (r.expense / 100).toFixed(2),
+
       r.notes || r.note || "",
     ]),
   ];
 
   const csv = data
-    .map((line) => line.map(quote).join(","))
+    .map((line) =>
+      line.map(quote).join(",")
+    )
     .join("\r\n");
 
   const blob = new Blob(
@@ -191,7 +233,8 @@ function saveCSV(rows, name) {
     }
   );
 
-  const link = document.createElement("a");
+  const link =
+    document.createElement("a");
 
   link.href = URL.createObjectURL(blob);
 
@@ -234,43 +277,77 @@ function SummaryRow({
         />
       )}
 
-      <td>{money(income)}</td>
+      <td>
+        {money(income)}
+      </td>
 
-      <td>{money(expense)}</td>
+      <td>
+        {money(expense)}
+      </td>
 
       {!daily && (
-        <td>{money(savings)}</td>
+        <td>
+          {money(savings)}
+        </td>
       )}
     </tr>
   );
 }
 
-function Report({ expenses, close }) {
+function Report({
+  days,
+  request,
+  close,
+}) {
   const [mode, setMode] = useState("All");
 
-  const [day, setDay] = useState(
-    () => dateKey(new Date())
+  const [day, setDay] = useState(() =>
+    new Date().toLocaleDateString(
+      "sv-SE",
+      {
+        timeZone: "Asia/Kolkata",
+      }
+    )
   );
 
-  const data = useMemo(
-    () => prepare(expenses),
-    [expenses]
+  const [saving, setSaving] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
+
+  const [
+    start,
+    end,
+    label,
+  ] = period(mode, day);
+
+  const range = start
+    ? "&start=" + start + "&end=" + end
+    : "";
+
+  const report = useExpensePage(
+    request,
+    "view=report" + range
   );
 
-  const [start, end, label] = period(
-    mode,
-    day
+  const entries = prepare(
+    report.data?.expenses || []
   );
 
   const rows = start
-    ? data.filter(
+    ? days.filter(
         (r) =>
           r.day >= start &&
           r.day <= end
       )
-    : data;
+    : days;
 
-  const notes = rows.filter(
+  const byDay = new Map(
+    rows.map((r) => [r.day, r])
+  );
+
+  const notes = entries.filter(
     (r) => r.notes || r.note
   );
 
@@ -279,6 +356,44 @@ function Report({ expenses, close }) {
     expense,
     savings,
   ] = totals(rows);
+
+  async function download() {
+    if (
+      saving ||
+      !report.data?.total
+    ) {
+      return;
+    }
+
+    setSaving(true);
+
+    setError("");
+
+    try {
+      const data = await request(
+        "/expenses?view=csv" + range
+      );
+
+      if (
+        !Array.isArray(data?.expenses)
+      ) {
+        throw new Error(
+          "Could not read the CSV data."
+        );
+      }
+
+      saveCSV(
+        prepare(data.expenses),
+
+        mode +
+          (start ? "-" + start : "")
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <>
@@ -314,7 +429,11 @@ function Report({ expenses, close }) {
               key={m}
               type="button"
               aria-pressed={mode === m}
-              onClick={() => setMode(m)}
+              onClick={() => {
+                setError("");
+
+                setMode(m);
+              }}
             >
               {m}
             </button>
@@ -326,27 +445,30 @@ function Report({ expenses, close }) {
             type="date"
             aria-label="Choose a date in the report period"
             value={day}
-            onChange={(e) =>
-              e.target.value &&
-              setDay(e.target.value)
-            }
+            onChange={(e) => {
+              setError("");
+
+              if (e.target.value) {
+                setDay(e.target.value);
+              }
+            }}
           />
         )}
 
         <button
           type="button"
           className="pfr-save"
-          disabled={!rows.length}
-          onClick={() =>
-            saveCSV(
-              rows,
-              mode + (start ? "-" + start : "")
-            )
+          disabled={
+            !report.data?.total ||
+            saving
           }
+          onClick={download}
         >
           <Download size={17} />
 
-          Download CSV
+          {saving
+            ? "Downloading…"
+            : "Download CSV"}
         </button>
       </div>
 
@@ -354,8 +476,18 @@ function Report({ expenses, close }) {
         {label}
       </h3>
 
-      {!rows.length ? (
-        <p>No transactions in this period.</p>
+      {error && (
+        <p role="alert">
+          {error}
+        </p>
+      )}
+
+      <Pagination state={report} />
+
+      {!report.data ? null : !report.data.total ? (
+        <p>
+          No transactions in this period.
+        </p>
       ) : (
         <>
           <div className="pfr-stats">
@@ -388,7 +520,9 @@ function Report({ expenses, close }) {
             className="pfr-scroll"
             tabIndex={0}
           >
-            <table aria-label="Transactions">
+            <table
+              aria-label="Transactions"
+            >
               <thead>
                 <tr>
                   <th className="pfr-wide">
@@ -403,13 +537,17 @@ function Report({ expenses, close }) {
                     Category
                   </th>
 
-                  <th>Income</th>
+                  <th>
+                    Income
+                  </th>
 
-                  <th>Expense</th>
+                  <th>
+                    Expense
+                  </th>
                 </tr>
               </thead>
 
-              {groups(rows, 10).map(
+              {groups(entries, 10).map(
                 ([date, items]) => (
                   <tbody key={date}>
                     {items.map((r) => (
@@ -422,7 +560,9 @@ function Report({ expenses, close }) {
                           {r.description}
 
                           <small className="pfr-mobile">
-                            {display(date)} · {r.category}
+                            {display(date)}
+                            {" · "}
+                            {r.category}
                           </small>
                         </td>
 
@@ -446,7 +586,11 @@ function Report({ expenses, close }) {
 
                     <SummaryRow
                       label="Day total"
-                      rows={items}
+                      rows={
+                        byDay.has(date)
+                          ? [byDay.get(date)]
+                          : items
+                      }
                       daily
                     />
                   </tbody>
@@ -455,7 +599,7 @@ function Report({ expenses, close }) {
 
               <tfoot>
                 <SummaryRow
-                  label="Total"
+                  label="Period total"
                   rows={rows}
                   daily
                 />
@@ -465,7 +609,7 @@ function Report({ expenses, close }) {
 
           {mode === "All" &&
             groups(rows, 4).map(
-              ([year, entries]) => (
+              ([year, yearEntries]) => (
                 <section key={year}>
                   <h3>
                     Yearly report · {year}
@@ -477,20 +621,35 @@ function Report({ expenses, close }) {
                   >
                     <table
                       aria-label={
-                        "Yearly report " + year
+                        "Yearly report " +
+                        year
                       }
                     >
                       <thead>
                         <tr>
-                          <th>Month</th>
-                          <th>Income</th>
-                          <th>Expense</th>
-                          <th>Savings</th>
+                          <th>
+                            Month
+                          </th>
+
+                          <th>
+                            Income
+                          </th>
+
+                          <th>
+                            Expense
+                          </th>
+
+                          <th>
+                            Savings
+                          </th>
                         </tr>
                       </thead>
 
                       <tbody>
-                        {groups(entries, 7).map(
+                        {groups(
+                          yearEntries,
+                          7
+                        ).map(
                           ([month, items]) => (
                             <tr key={month}>
                               <td>
@@ -506,9 +665,9 @@ function Report({ expenses, close }) {
                               </td>
 
                               {totals(items).map(
-                                (v, i) => (
-                                  <td key={i}>
-                                    {money(v)}
+                                (value, index) => (
+                                  <td key={index}>
+                                    {money(value)}
                                   </td>
                                 )
                               )}
@@ -520,7 +679,7 @@ function Report({ expenses, close }) {
                       <tfoot>
                         <SummaryRow
                           label="Year total"
-                          rows={entries}
+                          rows={yearEntries}
                         />
                       </tfoot>
                     </table>
@@ -529,13 +688,17 @@ function Report({ expenses, close }) {
               )
             )}
 
-          <h3>Notes report</h3>
+          <h3>
+            Notes on this page
+          </h3>
 
           {notes.length ? (
             <table aria-label="Notes">
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <th>
+                    Date
+                  </th>
 
                   <th className="pfr-text">
                     Notes
@@ -546,7 +709,9 @@ function Report({ expenses, close }) {
               <tbody>
                 {notes.map((r) => (
                   <tr key={r.id}>
-                    <td>{display(r.day)}</td>
+                    <td>
+                      {display(r.day)}
+                    </td>
 
                     <td className="pfr-text">
                       {r.notes || r.note}
@@ -556,7 +721,9 @@ function Report({ expenses, close }) {
               </tbody>
             </table>
           ) : (
-            <p>No notes for this period.</p>
+            <p>
+              No notes on this page.
+            </p>
           )}
         </>
       )}
@@ -565,7 +732,8 @@ function Report({ expenses, close }) {
 }
 
 export default function Reports({
-  expenses,
+  days = [],
+  request,
   isPremium,
 }) {
   const dialog = useRef(null);
@@ -586,7 +754,9 @@ export default function Reports({
             type="button"
             onClick={() => {
               dialog.current.showModal();
+
               dialog.current.scrollTop = 0;
+
               setOpen(true);
             }}
           >
@@ -612,8 +782,11 @@ export default function Reports({
         >
           {open && (
             <Report
-              expenses={expenses}
-              close={() => dialog.current.close()}
+              days={days}
+              request={request}
+              close={() =>
+                dialog.current.close()
+              }
             />
           )}
         </dialog>

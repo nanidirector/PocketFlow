@@ -1,35 +1,24 @@
+const { Op, fn, col, literal } = require("sequelize");
 const db = require("../config/database");
 const User = require("../models/User");
 const Expense = require("../models/Expense");
-
-const {
-  readExpense,
-  categories,
-} = require("../services/expenseInput");
-
-const {
-  Op,
-  fn,
-  col,
-  literal,
-} = require("sequelize");
+const { readExpense, categories } = require("../services/expenseInput");
 
 const fields = [
   "id",
   "amount",
   "description",
   "category",
-  "createdAt",
+  "createdAt"
 ];
 
+const allowedSizes = ["5", "8", "10", "20", "30", "40"];
 
 function publicExpense(row) {
   return Object.fromEntries(
-    fields.map((key) => [key, row[key]])
+    fields.map(key => [key, row[key]])
   );
 }
-
-// VALIDATE EXPENSE ID
 
 function validId(id) {
   return (
@@ -38,12 +27,10 @@ function validId(id) {
   );
 }
 
-// 
-// CONVERT RUPEES INTO PAISE
-
 function paise(amount) {
-  const match =
-    /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(amount));
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(
+    String(amount)
+  );
 
   if (!match) {
     throw new Error("Invalid stored amount");
@@ -55,23 +42,14 @@ function paise(amount) {
   );
 }
 
-// UPDATE USER TOTAL EXPENSE
-
-async function changeTotal(
-  user,
-  added,
-  removed,
-  t
-) {
+async function changeTotal(user, added, removed, transaction) {
   const next =
     paise(user.totalExpense) +
     paise(added) -
     paise(removed);
 
   if (next < 0n) {
-    throw new Error(
-      "Expense total needs reconciliation"
-    );
+    throw new Error("Expense total needs reconciliation");
   }
 
   const totalExpense =
@@ -81,30 +59,33 @@ async function changeTotal(
 
   await user.update(
     { totalExpense },
-    { transaction: t }
+    { transaction }
   );
 }
 
-// MANAGED TRANSACTION
-
 async function withAccount(userId, work) {
-  return db.transaction(async (t) => {
+  return db.transaction(async transaction => {
     const user = await User.findByPk(userId, {
       attributes: ["id", "totalExpense"],
-
-      transaction: t,
-
-      lock: t.LOCK.UPDATE,
+      transaction,
+      lock: transaction.LOCK.UPDATE
     });
 
     if (!user) {
-      throw new Error(
-        "Account no longer exists"
-      );
+      throw new Error("Account no longer exists");
     }
 
-    return work(user, t);
+    return work(user, transaction);
   });
+}
+
+function validDate(value) {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
 }
 
 async function listExpenses(req, res) {
@@ -113,14 +94,18 @@ async function listExpenses(req, res) {
     category,
     view = "history",
     start,
-    end,
+    end
   } = req.query;
 
-  const where = {
-    userId: req.user.id,
-  };
+  const requestedSize = req.query.size ?? "10";
 
-  const size = 10;
+  if (!allowedSizes.includes(requestedSize)) {
+    return res.status(400).json({
+      message: "Choose 5, 8, 10, 20, 30 or 40 rows per page."
+    });
+  }
+
+  const size = Number(requestedSize);
 
   if (
     !["history", "totals", "report", "csv"].includes(view) ||
@@ -128,22 +113,26 @@ async function listExpenses(req, res) {
     !/^[1-9]\d{0,9}$/.test(page)
   ) {
     return res.status(400).json({
-      message: "Invalid page or view.",
+      message: "Invalid page or view."
     });
   }
+
+  const where = {
+    userId: req.user.id
+  };
 
   if (view === "totals") {
     if (!req.user.isPremium) {
       const month = new Date()
         .toLocaleDateString("sv-SE", {
-          timeZone: "Asia/Kolkata",
+          timeZone: "Asia/Kolkata"
         })
         .slice(0, 7);
 
       where.createdAt = {
         [Op.gte]: new Date(
           month + "-01T00:00:00+05:30"
-        ),
+        )
       };
     }
 
@@ -157,67 +146,45 @@ async function listExpenses(req, res) {
       )
     );
 
-    const income =
-      "category IN ('Salary', 'Income')";
+    const income = "category IN ('Salary', 'Income')";
 
     const days = await Expense.findAll({
       where,
-
       attributes: [
         [day, "day"],
-
         [
-          literal(
-            `SUM(IF(${income}, amount, 0))`
-          ),
-          "income",
+          literal(`SUM(IF(${income}, amount, 0))`),
+          "income"
         ],
-
         [
-          literal(
-            `SUM(IF(${income}, 0, amount))`
-          ),
-          "expense",
+          literal(`SUM(IF(${income}, 0, amount))`),
+          "expense"
         ],
-
         [
-          literal(
-            `SUM(IF(${income}, 0, 1))`
-          ),
-          "count",
-        ],
+          literal(`SUM(IF(${income}, 0, 1))`),
+          "count"
+        ]
       ],
-
       group: [day],
-
       order: [[day, "ASC"]],
-
-      raw: true,
+      raw: true
     });
 
-    return res.json({
+    return res.status(200).json({
       categories,
-
-      days: days.map((r) => ({
-        day: r.day,
-
-        count: Number(r.count),
-
-        income: Math.round(
-          Number(r.income) * 100
-        ),
-
-        expense: Math.round(
-          Number(r.expense) * 100
-        ),
-      })),
+      days: days.map(row => ({
+        day: row.day,
+        count: Number(row.count),
+        income: Math.round(Number(row.income) * 100),
+        expense: Math.round(Number(row.expense) * 100)
+      }))
     });
   }
 
   if (view === "history" && category) {
     if (!categories.includes(category)) {
       return res.status(400).json({
-        message: "Invalid category.",
+        message: "Invalid category."
       });
     }
 
@@ -227,24 +194,18 @@ async function listExpenses(req, res) {
   if (view !== "history") {
     if (!req.user.isPremium) {
       return res.status(403).json({
-        message: "Premium membership required.",
+        message: "Premium membership required."
       });
     }
 
     if (start || end) {
-      const valid = (s) =>
-        typeof s === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(s) &&
-        Number.isFinite(Date.parse(s)) &&
-        new Date(s).toISOString().slice(0, 10) === s;
-
       if (
-        !valid(start) ||
-        !valid(end) ||
+        !validDate(start) ||
+        !validDate(end) ||
         start > end
       ) {
         return res.status(400).json({
-          message: "Invalid dates.",
+          message: "Invalid dates."
         });
       }
 
@@ -256,39 +217,36 @@ async function listExpenses(req, res) {
         end + "T00:00:00+05:30"
       );
 
-      until.setUTCDate(
-        until.getUTCDate() + 1
-      );
+      until.setUTCDate(until.getUTCDate() + 1);
 
       where.createdAt = {
         [Op.gte]: from,
-        [Op.lt]: until,
+        [Op.lt]: until
       };
     }
   }
 
-  const direction =
-    view === "history" ? "DESC" : "ASC";
+  const direction = view === "history" ? "DESC" : "ASC";
 
   const query = {
     where,
-
     attributes: fields,
-
     order: [
       ["createdAt", direction],
-      ["id", direction],
-    ],
+      ["id", direction]
+    ]
   };
 
   if (view === "csv") {
-    return res.json({
-      expenses: await Expense.findAll(query),
+    const expenses = await Expense.findAll(query);
+
+    return res.status(200).json({
+      expenses
     });
   }
 
   const total = await Expense.count({
-    where,
+    where
   });
 
   const last = Math.max(
@@ -301,96 +259,79 @@ async function listExpenses(req, res) {
     last
   );
 
+  const offset = (current - 1) * size;
+
   const expenses = await Expense.findAll({
     ...query,
-
     limit: size,
-
-    offset: (current - 1) * size,
+    offset
   });
 
-  return res.json({
+  return res.status(200).json({
     expenses,
     categories,
     page: current,
     size,
     total,
-    last,
+    last
   });
 }
-
 
 async function addExpense(req, res) {
   const { value, error } = readExpense(req.body);
 
   if (error) {
     return res.status(400).json({
-      message: error,
+      message: error
     });
   }
 
   const expense = await withAccount(
     req.user.id,
-
-    async (user, t) => {
-      // Step 1. Create the expense
-
+    async (user, transaction) => {
       const row = await Expense.create(
         {
           ...value,
-          userId: user.id,
+          userId: user.id
         },
         {
-          transaction: t,
+          transaction
         }
       );
-
-      // Step 2. Update totalExpense
 
       await changeTotal(
         user,
         row.amount,
         0,
-        t
+        transaction
       );
-
-      // Sequelize commits when this succeeds
 
       return publicExpense(row);
     }
   );
 
-  // Respond only after the transaction commits
-
   return res.status(201).json({
-    expense,
+    expense
   });
 }
 
-async function findOwned(id, userId, t) {
+async function findOwned(id, userId, transaction) {
   return Expense.findOne({
     where: {
       id: Number(id),
-      userId,
+      userId
     },
-
-    transaction: t,
-
-    lock: t.LOCK.UPDATE,
+    transaction,
+    lock: transaction.LOCK.UPDATE
   });
 }
-
-// ========================================
-// UPDATE EXPENSE
-// PUT /api/expenses/:id
-// ========================================
 
 async function updateExpense(req, res) {
   const { id } = req.params;
 
   if (!validId(id)) {
     return res.status(400).json({
-      message: "Invalid expense ID.",
+      message: "Invalid expense ID."
     });
   }
 
@@ -398,39 +339,32 @@ async function updateExpense(req, res) {
 
   if (error) {
     return res.status(400).json({
-      message: error,
+      message: error
     });
   }
 
   const expense = await withAccount(
     req.user.id,
-
-    async (user, t) => {
-      // Step 1. Find the existing expense
-
+    async (user, transaction) => {
       const row = await findOwned(
         id,
         user.id,
-        t
+        transaction
       );
 
       if (!row) {
         return null;
       }
 
-      // Step 2. Recalculate totalExpense
-
       await changeTotal(
         user,
         value.amount,
         row.amount,
-        t
+        transaction
       );
 
-      // Step 3. Update the expense
-
       await row.update(value, {
-        transaction: t,
+        transaction
       });
 
       return publicExpense(row);
@@ -439,67 +373,54 @@ async function updateExpense(req, res) {
 
   if (!expense) {
     return res.status(404).json({
-      message: "Expense not found.",
+      message: "Expense not found."
     });
   }
 
   return res.status(200).json({
-    expense,
+    expense
   });
 }
-
 
 async function deleteExpense(req, res) {
   const { id } = req.params;
 
   if (!validId(id)) {
     return res.status(400).json({
-      message: "Invalid expense ID.",
+      message: "Invalid expense ID."
     });
   }
 
   const deleted = await withAccount(
     req.user.id,
-
-    async (user, t) => {
-      // Step 1. Find the user's expense
-
+    async (user, transaction) => {
       const row = await findOwned(
         id,
         user.id,
-        t
+        transaction
       );
 
       if (!row) {
         return false;
       }
 
-      // Step 2. Subtract the expense amount
-
       await changeTotal(
         user,
         0,
         row.amount,
-        t
+        transaction
       );
-
-      // Step 3. Delete the expense
 
       const count = await Expense.destroy({
         where: {
           id: row.id,
-          userId: user.id,
+          userId: user.id
         },
-
-        transaction: t,
+        transaction
       });
 
-      // Step 4. Roll back if deletion failed
-
       if (count !== 1) {
-        throw new Error(
-          "Expense deletion failed"
-        );
+        throw new Error("Expense deletion failed");
       }
 
       return true;
@@ -508,19 +429,16 @@ async function deleteExpense(req, res) {
 
   if (!deleted) {
     return res.status(404).json({
-      message: "Expense not found.",
+      message: "Expense not found."
     });
   }
 
-  // Transaction committed successfully
-
   return res.status(204).end();
 }
-
 
 module.exports = {
   listExpenses,
   addExpense,
   updateExpense,
-  deleteExpense,
+  deleteExpense
 };

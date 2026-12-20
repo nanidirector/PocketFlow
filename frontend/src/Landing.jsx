@@ -1,197 +1,153 @@
 import { useState } from "react";
 
 import {
+  ArrowRight,
+  ArrowUpRight,
   Moon,
   Sun,
-  ArrowRight,
-  ArrowDown,
+  Sparkles,
   Crown,
   Plus,
-  ReceiptText,
-  CalendarDays,
-  ListFilter,
-  Coffee,
-  Train,
-  ShoppingBag,
   Utensils,
-  Fuel,
+  Train,
+  Coffee,
+  ShoppingBag,
   Film,
-  Bike,
+  Fuel,
+  Bike
 } from "lucide-react";
 
-// ==========================================
-// INTERACTIVE DEMO DATA
-// ==========================================
+import "./welcome.css";
 
 const week = [
-  ["Mon", "Metro pass", 480, Train],
-  ["Tue", "Coffee", 210, Coffee],
-  ["Wed", "Groceries", 860, ShoppingBag],
-  ["Thu", "Lunch", 390, Utensils],
-  ["Fri", "Petrol", 640, Fuel],
-  ["Sat", "Movie tickets", 1120, Film],
-  ["Sun", "Bike rental", 580, Bike],
+  ["Mon", "Metro pass", 480, Train, "Travel"],
+  ["Tue", "Iced coffee", 210, Coffee, "Food"],
+  ["Wed", "Groceries", 860, ShoppingBag, "Shopping"],
+  ["Thu", "Lunch at Domino’s", 390, Utensils, "Food"],
+  ["Fri", "Petrol refill", 640, Fuel, "Petrol"],
+  ["Sat", "Movie tickets", 1120, Film, "Entertainment"],
+  ["Sun", "Bike rental", 580, Bike, "Travel"]
 ];
-
-// ==========================================
-// FEATURES
-// ==========================================
-
-const features = [
-  [
-    ReceiptText,
-    "Log a purchase",
-    "Enter an amount, a description and a category. Remove duplicates in a tap.",
-  ],
-  [
-    ListFilter,
-    "Find the little things",
-    "Filter your history by category to see every lunch, ride or shopping trip.",
-  ],
-  [
-    CalendarDays,
-    "Check the month",
-    "See today’s total alongside the whole month as you add or remove expenses.",
-  ],
-];
-
-// ==========================================
-// FREQUENTLY ASKED QUESTIONS
-// ==========================================
 
 const faq = [
   [
-    "Can I start for free?",
-    "Yes. Create an account to add expenses, filter your history and see your daily and monthly totals.",
+    "Can I try PocketFlow for free?",
+    "Yes. Create an account to log expenses, filter your history and check daily and monthly totals."
   ],
   [
-    "Will I lose my expenses if I log out?",
-    "Your saved expenses stay with your account. Log in again to pick up where you left off.",
+    "How does automatic categorization work?",
+    "Enter an amount and a short description. AI suggests a category before you save. If it looks wrong, try a more specific description."
   ],
   [
-    "What can other members see?",
-    "Premium members can see names and total spending on the leaderboard. Individual purchases and descriptions stay in your account.",
+    "What do other members see?",
+    "The premium leaderboard shows participating members’ names and spending totals. It doesn’t display individual purchases."
   ],
+  [
+    "What can I download?",
+    "Premium members can export the transactions in a selected date range as a CSV file."
+  ]
 ];
 
-// ==========================================
-// THEME BUTTON
-// ==========================================
-
 export function ThemeButton() {
-  const [dark, setDark] = useState(
-    document.documentElement.hasAttribute("data-night")
+  const root = document.documentElement;
+
+  const [dark, setDark] = useState(() =>
+    root.hasAttribute("data-night")
   );
 
   function toggle() {
-    document.documentElement.toggleAttribute(
-      "data-night",
-      !dark
-    );
-
-    localStorage.setItem(
-      "pf-theme",
-      dark ? "light" : "dark"
-    );
+    root.toggleAttribute("data-night", !dark);
 
     setDark(!dark);
+
+    try {
+      localStorage.setItem(
+        "pf-theme",
+        dark ? "light" : "dark"
+      );
+    } catch {
+      return;
+    }
   }
 
   return (
     <button
-      className="px-btn px-theme"
       type="button"
+      className="px-btn px-theme"
       onClick={toggle}
-      aria-label={
-        dark ? "Use light mode" : "Use dark mode"
-      }
+      aria-label={dark ? "Use light mode" : "Use dark mode"}
     >
-      {dark ? (
-        <Sun size={18} />
-      ) : (
-        <Moon size={18} />
-      )}
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
     </button>
   );
 }
 
-// ==========================================
-// INTERACTIVE EXPENSE PREVIEW
-// ==========================================
-
-function SampleWeek() {
+function Week() {
   const [selected, setSelected] = useState(5);
+
   const [hover, setHover] = useState(null);
 
   const active = hover ?? selected;
 
-  const [day, title, cost, Icon] = week[active];
+  const [
+    day,
+    title,
+    amount,
+    Icon,
+    category
+  ] = week[active];
 
   const total = week.reduce(
-    (sum, entry) => sum + entry[2],
+    (sum, row) => sum + row[2],
     0
   );
 
   const max = Math.max(
-    ...week.map(entry => entry[2])
+    ...week.map(row => row[2])
   );
 
   return (
     <section
-      className="px-demo"
-      aria-label="Interactive sample expenses"
+      className="wf-sample"
+      aria-label="Interactive sample week"
     >
-      <svg
-        className="px-rays"
-        viewBox="0 0 60 60"
-        aria-hidden="true"
-      >
-        <path
-          d="M10 26L16 6 M25 34L45 14 M32 49L54 45"
-          fill="none"
-          stroke="#ff9460"
-          strokeWidth="5"
-          strokeLinecap="round"
-        />
-      </svg>
-
-      <div className="px-sky">
-        Sample week
+      <div className="wf-sky">
+        <span>Weekly spending</span>
 
         <strong>
           ₹{total.toLocaleString("en-IN")}
         </strong>
+
+        <small>Sample data</small>
       </div>
 
-      <div className="px-line">
-        <b>Daily spending</b>
+      <div className="wf-caption">
+        <b>Daily breakdown</b>
         <small>Choose a day</small>
       </div>
 
       <div
-        className="px-bars"
+        className="wf-chart"
         onMouseLeave={() => setHover(null)}
       >
-        {week.map(([label, , amount], index) => (
+        {week.map(([label, , value], index) => (
           <button
             key={label}
             type="button"
-            data-active={index === active}
-            aria-label={`${label}, ₹${amount}`}
-            aria-pressed={selected === index}
-
+            aria-pressed={index === selected}
+            data-active={active === index}
+            aria-label={label + ", ₹" + value}
             onMouseEnter={() => setHover(index)}
             onFocus={() => setHover(index)}
             onBlur={() => setHover(null)}
-
             onClick={() => {
               setSelected(index);
               setHover(null);
             }}
           >
-            <span
+            <i
               style={{
-                height: `${(amount / max) * 86}%`,
+                height: (value / max) * 76 + "%"
               }}
             />
 
@@ -201,76 +157,127 @@ function SampleWeek() {
       </div>
 
       <div
-        className="px-receipt"
+        className="wf-entry"
         aria-live="polite"
       >
-        <Icon size={21} />
+        <Icon />
 
-        <b>{title}</b>
-
-        <small>{day}</small>
+        <div>
+          <b>{title}</b>
+          <small>{day} · {category}</small>
+        </div>
 
         <strong>
-          ₹{cost.toLocaleString("en-IN")}
+          ₹{amount.toLocaleString("en-IN")}
         </strong>
       </div>
     </section>
   );
 }
 
-// ==========================================
-// LANDING PAGE
-// ==========================================
+function Examples() {
+  const [index, setIndex] = useState(3);
+
+  const [
+    ,
+    title,
+    amount,
+    Icon,
+    category
+  ] = week[index];
+
+  return (
+    <section
+      className="wf-section"
+      id="features"
+    >
+      <div>
+        <span className="wf-tag">
+          <Sparkles size={16} />
+          AI categories
+        </span>
+
+        <h2>Just say what you bought.</h2>
+
+        <p>
+          PocketFlow reads your description and suggests
+          a category before you save. Try a sample purchase.
+        </p>
+      </div>
+
+      <div className="wf-examples">
+        {[3, 0, 5].map(i => (
+          <button
+            key={i}
+            type="button"
+            aria-pressed={index === i}
+            onClick={() => setIndex(i)}
+          >
+            {week[i][1]}
+          </button>
+        ))}
+
+        <div
+          className="wf-entry"
+          aria-live="polite"
+        >
+          <Icon />
+
+          <div>
+            <b>{title}</b>
+
+            <small>
+              ₹{amount.toLocaleString("en-IN")}
+            </small>
+          </div>
+
+          <strong>{category}</strong>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function Landing({ logo }) {
   return (
-    <div className="px-site" id="top">
-
-      {/* NAVIGATION */}
-
-      <header className="px-nav px-wrap">
-
-        <a href="/" aria-label="PocketFlow home">
+    <div className="wf" id="top">
+      <header className="wf-row wf-wrap">
+        <a
+          href="/"
+          aria-label="PocketFlow home"
+        >
           {logo}
         </a>
 
-        <nav>
+        <nav aria-label="Explore">
           <a href="#features">Features</a>
           <a href="#premium">Premium</a>
           <a href="#faq">FAQ</a>
         </nav>
 
-        <div className="px-actions">
-
+        <div className="wf-actions">
           <a
-            className="px-btn px-primary"
+            className="wf-cta"
             href="/signup"
           >
             Get started
           </a>
 
-          <a
-            className="px-btn"
-            href="/login"
-          >
+          <a href="/login">
             Log in
           </a>
 
           <ThemeButton />
-
         </div>
       </header>
 
-      <main className="px-wrap">
-
-        {/* HERO SECTION */}
-
-        <section className="px-hero">
-
+      <main className="wf-wrap">
+        <section className="wf-hero">
           <div>
-            <div className="px-label">
-              Personal expense tracker
-            </div>
+            <span className="wf-tag">
+              <Sparkles size={16} />
+              AI expense tracker
+            </span>
 
             <h1>
               Small spends.
@@ -279,90 +286,51 @@ export default function Landing({ logo }) {
             </h1>
 
             <p>
-              From a ₹20 chai to a weekend trip,
-              track what you spend and see where
-              your money goes.
+              From a ₹20 chai to a weekend away, log each
+              purchase in a few words. PocketFlow sorts
+              it for you.
             </p>
 
-            <div className="px-actions">
-
+            <div className="wf-actions">
               <a
-                className="px-btn px-primary"
+                className="wf-cta"
                 href="/signup"
               >
                 Start for free
                 <ArrowRight size={18} />
               </a>
 
-              <a
-                className="px-btn"
-                href="#features"
-              >
-                Explore features
-                <ArrowDown size={16} />
+              <a href="#features">
+                Try a sample
+                <ArrowUpRight size={17} />
               </a>
-
             </div>
           </div>
 
-          <SampleWeek />
-
+          <Week />
         </section>
 
-        {/* FEATURES */}
+        <Examples />
 
         <section
-          id="features"
-          className="px-features"
-        >
-          <div className="px-label">
-            Everyday tools
-          </div>
-
-          <h2>
-            One place for every purchase.
-          </h2>
-
-          <div className="px-grid">
-
-            {features.map(([Icon, title, text]) => (
-              <article key={title}>
-
-                <Icon />
-
-                <h3>{title}</h3>
-
-                <p>{text}</p>
-
-              </article>
-            ))}
-
-          </div>
-        </section>
-
-        {/* PREMIUM SECTION */}
-
-        <section
+          className="wf-premium"
           id="premium"
-          className="px-premium"
         >
-          <div className="px-label">
-            <Crown size={18} />
+          <span className="wf-tag">
+            <Crown size={17} />
             PocketFlow Premium
-          </div>
+          </span>
 
-          <h2>
-            See where you stand.
-          </h2>
+          <h2>Look beyond today.</h2>
 
           <p>
-            Compare all-time spending totals on
-            the members’ leaderboard. Find your
-            own rank at a glance.
+            Compare income and expenses by day, week
+            or month. Download a CSV or see where you
+            stand on the members’ leaderboard.
           </p>
 
           <a
-            className="px-btn"
+            className="wf-cta"
             href="/signup"
           >
             Sign up to upgrade
@@ -370,10 +338,8 @@ export default function Landing({ logo }) {
           </a>
         </section>
 
-        {/* FAQ */}
-
         <section
-          className="px-faq"
+          className="wf-section"
           id="faq"
         >
           <h2>Common questions</h2>
@@ -381,36 +347,27 @@ export default function Landing({ logo }) {
           <div>
             {faq.map(([question, answer]) => (
               <details key={question}>
-
                 <summary>
                   {question}
-                  <Plus size={19} />
+                  <Plus size={18} />
                 </summary>
 
                 <p>{answer}</p>
-
               </details>
             ))}
           </div>
         </section>
-
       </main>
 
-      {/* FOOTER */}
-
-      <footer className="px-wrap px-line">
-
-        <small>
+      <footer className="wf-row wf-wrap">
+        <span>
           © {new Date().getFullYear()} PocketFlow
-          {" · "}Nikhilesh Ande
-        </small>
+        </span>
 
         <a href="#top">
           Back to top ↑
         </a>
-
       </footer>
-
     </div>
   );
 }

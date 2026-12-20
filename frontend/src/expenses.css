@@ -1121,3 +1121,26 @@ main.pf-wrap {
     animation: none;
   }
 }
+
+.pf-form .pf-note-field {
+  grid-column: 1 / -1;
+  grid-row: 4;
+  margin: 12px 0 0;
+}
+
+.pf-note-field .pf-field {
+  margin-top: 7px;
+  font-weight: 500;
+}
+
+.pf-form .pf-error {
+  grid-row: 5;
+}
+
+.pf-row-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

@@ -119,6 +119,8 @@ function ExpenseForm({
   const [description, setDescription] =
     useState("");
 
+  const [note, setNote] = useState("");
+
   const [result, setResult] = useState(null);
 
   const [error, setError] = useState("");
@@ -218,10 +220,13 @@ function ExpenseForm({
 
     try {
       await onSave({
-        amount,
-        description: text,
-        category,
-      });
+  amount,
+  description: text,
+  category,
+  note: note.trim() || null
+});
+
+setNote("");
 
       setAmount("");
 
@@ -323,7 +328,27 @@ function ExpenseForm({
               ? "Unavailable"
               : "Automatic")}
       </output>
+      <label
+  className="pf-note-field"
+  htmlFor="note"
+>
+  Note (optional)
 
+  <span className="pf-field">
+    <input
+      id="note"
+      name="note"
+      type="text"
+      maxLength={255}
+      placeholder="Shared with friends"
+      value={note}
+      readOnly={busy}
+      onChange={event =>
+        setNote(event.target.value)
+      }
+    />
+  </span>
+</label>
       <button
         className="pf-add"
         type="submit"

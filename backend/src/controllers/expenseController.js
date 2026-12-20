@@ -9,6 +9,7 @@ const fields = [
   "amount",
   "description",
   "category",
+  "note",
   "createdAt"
 ];
 

@@ -1,0 +1,709 @@
+.wf {
+  min-height: 100svh;
+  color: var(--ink);
+  background:
+    radial-gradient(
+      ellipse 46% 540px at 85% 12%,
+      var(--px-glow),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 36% 370px at 96% 23%,
+      var(--px-peach),
+      transparent
+    ),
+    var(--px-bg);
+  overflow: clip;
+}
+
+.wf-wrap {
+  width: min(1160px, 91%);
+  margin: auto;
+}
+
+.wf a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.wf-row,
+.wf nav,
+.wf-actions,
+.wf-actions a,
+.wf .wf-cta,
+.wf-tag,
+.wf-entry,
+.wf-caption,
+.wf summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wf-row,
+.wf-caption,
+.wf summary {
+  justify-content: space-between;
+}
+
+.wf-row {
+  min-height: 88px;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.wf nav {
+  gap: 32px;
+  color: var(--muted);
+}
+
+.wf-actions {
+  gap: 22px;
+  font-weight: 750;
+  font-size: 14px;
+}
+
+.wf a:hover,
+.wf summary:hover {
+  color: var(--px-violet);
+}
+
+.wf .wf-cta {
+  width: fit-content;
+  border-radius: 14px;
+  padding: 15px 22px;
+  color: white;
+  background: linear-gradient(
+    120deg,
+    #704af0,
+    #492ac3
+  );
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow:
+    inset 0 1px #ffffff50,
+    0 8px 22px -7px #5632cd75;
+}
+
+.wf header .wf-cta {
+  padding: 12px 18px;
+  font-size: 14px;
+}
+
+.wf .wf-cta:hover {
+  color: white;
+  filter: brightness(1.09);
+}
+
+.wf-hero,
+.wf-section {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 6%;
+  align-items: center;
+  padding: 78px 0;
+}
+
+.wf-hero {
+  padding:
+    clamp(55px, 7vw, 99px)
+    0
+    clamp(72px, 9vw, 128px);
+}
+
+.wf-tag {
+  color: var(--px-violet);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.wf h1 {
+  font-size: clamp(48px, 6.15vw, 84px);
+  line-height: 1.06;
+  font-weight: 830;
+  letter-spacing: -.06em;
+  word-spacing: .05em;
+  margin: 23px 0;
+}
+
+.wf h1 em {
+  color: var(--px-violet);
+  font: italic 1.12em/1 Georgia, serif;
+  letter-spacing: -.065em;
+  position: relative;
+}
+
+.wf h1 em::after {
+  content: "";
+  position: absolute;
+  bottom: -3%;
+  left: 33%;
+  width: 65%;
+  height: 10%;
+  border-top: 4px solid #ff986f;
+  border-radius: 50%;
+  transform: rotate(-3deg);
+}
+
+.wf p {
+  color: var(--muted);
+  max-width: 43ch;
+  line-height: 1.7;
+  font-size: 17px;
+}
+
+.wf-hero p {
+  margin: 28px 0;
+  font-size: 18px;
+}
+
+.wf h2 {
+  font-size: clamp(32px, 3.5vw, 48px);
+  letter-spacing: -.05em;
+  line-height: 1.1;
+  margin: 16px 0;
+}
+
+.wf-sample {
+  padding: 15px;
+  border-radius: 29px;
+  position: relative;
+  isolation: isolate;
+  background: var(--px-card);
+  border: 1px solid var(--px-line);
+  box-shadow:
+    0 38px 70px -30px #42257555,
+    0 4px 12px #24174a0a;
+}
+
+.wf-sky {
+  background:
+    #302465
+    url("./sunset.svg")
+    74% center / max(100%, 510px) 100%
+    no-repeat;
+  border-radius: 18px;
+  padding: 22px 24px;
+  color: white;
+  font-size: 14px;
+  font-weight: 660;
+}
+
+.wf-sky strong {
+  display: block;
+  font-size: 36px;
+  letter-spacing: -.04em;
+  margin: 3px 0;
+}
+
+.wf-sky small {
+  color: #e1d8ff;
+}
+
+.wf-caption {
+  margin: 21px 10px 10px;
+  font-size: 15px;
+}
+
+.wf-caption small,
+.wf-entry small {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+}
+
+.wf-chart {
+  display: flex;
+  height: 147px;
+  margin: 0 6px 17px;
+  background:
+    repeating-linear-gradient(
+      var(--px-line) 0 1px,
+      transparent 1px 36px
+    )
+    top / 100% 75% no-repeat;
+}
+
+.wf-chart button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+  border-radius: 8px;
+}
+
+.wf-chart i {
+  width: 55%;
+  border-radius: 9px 9px 4px 4px;
+  background: var(--px-bar);
+}
+
+.wf-chart [data-active="true"] {
+  color: var(--px-violet);
+}
+
+.wf-chart [data-active="true"] i {
+  background: linear-gradient(
+    #9874ff,
+    #5b39cf
+  );
+}
+
+.wf-entry {
+  background: var(--px-tint);
+  padding: 13px 15px;
+  font-size: 14px;
+  border-radius: 15px;
+  gap: 12px;
+}
+
+.wf-entry svg {
+  width: 39px;
+  height: 39px;
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--px-card);
+  color: var(--px-violet);
+}
+
+.wf-entry strong {
+  margin-left: auto;
+  font-size: 16px;
+}
+
+.wf-entry small {
+  margin-top: 3px;
+}
+
+.wf-section,
+.wf footer {
+  border-top: 1px solid var(--px-line);
+}
+
+.wf-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wf-examples button {
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 750;
+  background: var(--px-card);
+  border: 1px solid var(--px-line);
+  border-radius: 20px;
+}
+
+.wf-examples button:is(
+  :hover,
+  [aria-pressed="true"]
+) {
+  color: var(--px-violet);
+  border-color: currentColor;
+}
+
+.wf-examples .wf-entry {
+  width: 100%;
+  margin-top: 10px;
+  padding: 20px;
+}
+
+.wf-examples strong {
+  color: var(--px-violet);
+}
+
+.wf-premium {
+  color: white;
+  border-radius: 28px;
+  padding: clamp(24px, 5vw, 62px);
+  background:
+    linear-gradient(
+      90deg,
+      #302465 24%,
+      #302465ba 45%,
+      transparent 80%
+    ),
+    #302465 url("./sunset.svg") no-repeat;
+  background-position: center, 74% center;
+  background-size: cover, 1540px 100%;
+}
+
+.wf-premium .wf-tag {
+  color: #ffd299;
+}
+
+.wf-premium p {
+  color: #eeeaff;
+  margin-bottom: 24px;
+}
+
+.wf-premium .wf-cta,
+.wf-premium .wf-cta:hover {
+  background: white;
+  color: #4326ae;
+}
+
+.wf-premium + .wf-section {
+  border-top: 0;
+}
+
+.wf details + details {
+  border-top: 1px solid var(--px-line);
+}
+
+.wf summary {
+  font-weight: 800;
+  padding: 19px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wf details[open] svg {
+  transform: rotate(45deg);
+}
+
+.wf details p {
+  margin-bottom: 20px;
+  font-size: 15px;
+  max-width: none;
+}
+
+.wf footer {
+  color: var(--muted);
+}
+
+.gate:has(.wf-auth) .panel {
+  padding: clamp(22px, 2.3vw, 34px);
+}
+
+.wf-auth .intro {
+  margin: 7px 0 19px;
+}
+
+.wf-auth fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.wf-field {
+  margin-bottom: 15px;
+}
+
+.wf-field label {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.wf-field .control {
+  gap: 10px;
+  padding: 0 13px;
+  border-radius: 12px;
+}
+
+.wf-field input {
+  height: 46px;
+}
+
+.wf-field span {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.wf-field small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wf-field small:empty {
+  display: none;
+}
+
+.wf-field .control:has(input:user-invalid) {
+  border-color: var(--red);
+}
+
+.wf-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wf-consent label {
+  display: inline;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wf-consent input {
+  margin: 2px 0 0;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: #6241d4;
+  cursor: pointer;
+}
+
+.wf-consent a,
+.wf-forgot {
+  color: var(--px-violet);
+  font-weight: 750;
+  text-underline-offset: 3px;
+}
+
+.wf-forgot {
+  display: block;
+  margin: 18px auto 0;
+  font-size: 14px;
+}
+
+.wf-forgot:hover {
+  text-decoration: underline;
+}
+
+.wf-auth .primary {
+  min-height: 48px;
+  border-radius: 12px;
+  margin-top: 16px;
+}
+
+.wf-auth .note {
+  margin-top: 19px;
+  gap: 7px;
+}
+
+.wf-error {
+  font-size: 14px;
+  color: var(--red);
+  margin: 10px 0;
+}
+
+.wf-policy {
+  width: min(90%, 460px);
+  border-radius: 20px;
+  border: 1px solid var(--px-line);
+  color: var(--ink);
+  background: var(--px-card);
+  padding: 24px;
+}
+
+.wf-policy h2 {
+  margin-bottom: 12px;
+}
+
+.wf-policy p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.wf-policy::backdrop {
+  background: #15103190;
+  backdrop-filter: blur(5px);
+}
+
+.wf :focus-visible,
+.wf-auth a:focus-visible {
+  outline: 3px solid var(--px-violet);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wf a,
+  .wf-chart i,
+  .wf summary svg,
+  .wf-examples button {
+    transition: .2s ease;
+  }
+
+  .wf .wf-cta:hover,
+  .wf-chart button:hover i {
+    transform: translateY(-3px);
+  }
+}
+
+@media (max-height: 810px) {
+  .gate:has(.wf-auth) {
+    padding-block: 12px;
+    gap: 12px;
+  }
+
+  .gate:has(.wf-auth) .panel {
+    padding-block: 20px;
+  }
+
+  .wf-field {
+    margin-bottom: 10px;
+  }
+
+  .wf-field input {
+    height: 42px;
+  }
+
+  .wf-auth .intro,
+  .wf-auth .note {
+    margin-block: 8px;
+  }
+}
+
+@media (max-width: 900px) {
+  .wf nav {
+    display: none;
+  }
+
+  .wf-hero,
+  .wf-section {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    padding: 52px 0;
+  }
+
+  .wf-hero > div {
+    text-align: center;
+  }
+
+  .wf-hero :is(.wf-tag, .wf-actions) {
+    justify-content: center;
+  }
+
+  .wf-hero p {
+    margin-inline: auto;
+  }
+
+  .wf h1 {
+    font-size: clamp(42px, 11.8vw, 77px);
+  }
+
+  .wf-sample {
+    width: min(100%, 530px);
+    margin: auto;
+  }
+
+  .wf-premium {
+    background:
+      linear-gradient(
+        100deg,
+        #302465ef,
+        #3024659c
+      ),
+      #302465 url("./sunset.svg") no-repeat;
+    background-position: center, 74% center;
+    background-size: cover, 1300px 100%;
+  }
+}
+
+@media (max-width: 850px) and (min-height: 650px) {
+  .wf-auth:has(.wf-forgot)::before {
+    content: "";
+    display: block;
+    height: 100px;
+    margin-bottom: 20px;
+    background:
+      #302465
+      url("./sunset.svg")
+      74% center / 440px 100%
+      no-repeat;
+    border-radius: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .wf header .pf-logo {
+    font-size: 17px;
+    gap: 4px;
+  }
+
+  .wf header .pf-logo svg {
+    width: 27px;
+  }
+
+  .wf-row {
+    min-height: 70px;
+  }
+
+  .wf-actions {
+    font-size: 13px;
+    gap: 12px;
+  }
+
+  .wf header .wf-cta {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .wf header .px-theme {
+    width: 37px;
+    min-height: 37px;
+  }
+
+  .wf .wf-hero .wf-cta {
+    font-size: 14px;
+    padding: 13px;
+  }
+
+  .wf p {
+    font-size: 15px;
+  }
+
+  .wf-sample {
+    padding: 10px;
+    border-radius: 22px;
+  }
+
+  .wf-sky {
+    padding: 16px;
+  }
+
+  .wf-sky strong {
+    font-size: 29px;
+  }
+
+  .wf-chart {
+    height: 120px;
+  }
+
+  .wf-entry,
+  .wf-examples .wf-entry {
+    padding: 11px;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .wf-entry strong {
+    font-size: 14px;
+  }
+
+  .gate:has(.wf-auth) .panel {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 370px) {
+  .wf header .pf-logo {
+    font-size: 0;
+  }
+
+  .wf-actions {
+    gap: 9px;
+  }
+
+  .wf-chart button {
+    font-size: 10px;
+  }
+}

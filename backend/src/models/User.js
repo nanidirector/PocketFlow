@@ -50,6 +50,15 @@ sessionVersion: {
   allowNull: false,
   defaultValue: 0,
 },
+phone: {
+  type: DataTypes.STRING(10),
+  allowNull: true
+},
+
+termsAcceptedAt: {
+  type: DataTypes.DATE,
+  allowNull: true
+},
   },
 
   {
@@ -85,8 +94,10 @@ sessionVersion: {
       "resetTokenHash",
       "resetExpiresAt",
       "sessionVersion",
-    ],
-  },
+      "phone",
+      "termsAcceptedAt"
+    ]
+  }
 },
 
     // LOGIN QUERY

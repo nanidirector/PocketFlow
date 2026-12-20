@@ -1,455 +1,297 @@
-import { useState } from "react";
+import {
+  useRef,
+  useState
+} from "react";
 
 import {
-  UserRound,
   Mail,
   LockKeyhole,
-  Eye,
-  EyeOff,
+  UserRound,
+  Phone,
   ArrowRight,
-  CircleCheck,
+  CircleCheck
 } from "lucide-react";
 
-// Backend signup API
+import Field from "./Field.jsx";
+
 import { api } from "./api.js";
-// Initial form values
-const emptyForm = {
-  name: "",
-  email: "",
-  password: "",
-};
 
-// Form field configuration
-const fields = [
-  {
-    name: "name",
-    label: "Full name",
-    type: "text",
-    placeholder: "Enter your full name",
-    icon: UserRound,
-  },
-  {
-    name: "email",
-    label: "Email address",
-    type: "email",
-    placeholder: "you@example.com",
-    icon: Mail,
-  },
-  {
-    name: "password",
-    label: "Password",
-    type: "password",
-    placeholder: "Create a password",
-    icon: LockKeyhole,
-  },
-];
+function Policy({
+  id,
+  title,
+  children
+}) {
+  const dialog = useRef(null);
 
-// Frontend validation
-function validate({ name, email, password }) {
-  const errors = {};
+  return (
+    <>
+      <a
+        href={"#" + id}
+        onClick={event => {
+          event.preventDefault();
 
-  const address = email.trim();
+          dialog.current.showModal();
+        }}
+      >
+        {title}
+      </a>
 
-  const emailPattern =
-    /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/;
+      <dialog
+        className="wf-policy"
+        ref={dialog}
+        aria-labelledby={id}
+      >
+        <h2 id={id}>
+          {title}
+        </h2>
 
-  // Name validation
-  if (!name.trim()) {
-    errors.name = "Enter your full name.";
-  } else if (name.trim().length > 100) {
-    errors.name = "Use up to 100 characters.";
-  }
-
-  // Email validation
-  if (!address) {
-    errors.email = "Enter your email address.";
-  } else if (
-    address.length > 254 ||
-    !emailPattern.test(address)
-  ) {
-    errors.email = "Use an address like you@example.com.";
-  }
-
-  // Password validation
-  const remaining = 8 - [...password].length;
-
-  if (!password.trim()) {
-    errors.password = "Enter a password.";
-  } else if (remaining > 0) {
-    errors.password = `Add ${remaining} more character${
-      remaining === 1 ? "" : "s"
-    }.`;
-  }
-
-  return errors;
-}
-
-export default function Signup({ onLogin }) {
-  // Form states
-  const [formData, setFormData] = useState(emptyForm);
-  const [touched, setTouched] = useState({});
-
-  // Password states
-  const [showPassword, setShowPassword] = useState(false);
-  const [capsLock, setCapsLock] = useState(false);
-
-  // API states
-  const [loading, setLoading] = useState(false);
-  const [created, setCreated] = useState(false);
-
-  // Error states
-  const [emailError, setEmailError] = useState("");
-  const [formError, setFormError] = useState("");
-
-  const errors = validate(formData);
-
-  if (emailError) {
-    errors.email = emailError;
-  }
-
-  // Handle input changes
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    if (name === "email") {
-      setEmailError("");
-    }
-
-    setFormError("");
-  }
-
-  // Handle input focus loss
-  function handleBlur(event) {
-    const { name } = event.target;
-
-    setTouched((previous) => ({
-      ...previous,
-      [name]: true,
-    }));
-
-    if (name === "password") {
-      setCapsLock(false);
-    }
-  }
-
-  // Detect Caps Lock
-  function checkCapsLock(event) {
-    setCapsLock(
-      event.getModifierState("CapsLock")
-    );
-  }
-
-  // Handle signup submission
-  async function handleSubmit(event) {
-  event.preventDefault();
-
-  if (loading) return;
-
-  const form = event.currentTarget;
-
-  setTouched({
-    name: true,
-    email: true,
-    password: true,
-  });
-
-  // Check validation errors
-  const firstInvalid = fields.find(
-    (field) => errors[field.name]
-  );
-
-  if (firstInvalid) {
-    form.elements
-      .namedItem(firstInvalid.name)
-      .focus();
-
-    return;
-  }
-
-  setLoading(true);
-  setFormError("");
-  setEmailError("");
-  setShowPassword(false);
-  setCapsLock(false);
-
-  try {
-    // Send signup request
-    await api("/auth/signup", {
-      method: "POST",
-
-      body: {
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        password: formData.password,
-      },
-    });
-
-    // Reset form after successful signup
-    setFormData(emptyForm);
-    setTouched({});
-    setCreated(true);
-
-  } catch (error) {
-    // Handle duplicate users
-    if (error.status === 409) {
-      setEmailError("User already exists");
-
-      form.elements
-        .namedItem("email")
-        .focus();
-
-      return;
-    }
-
-    // Handle rate limiting
-    if (error.status === 429) {
-      setFormError(
-        "Too many attempts. Please try again later."
-      );
-
-      return;
-    }
-
-    // Handle remaining errors
-    setFormError(
-      error.message ||
-      "Could not create account. Please try again."
-    );
-
-  } finally {
-    setLoading(false);
-  }
-}
-  // Successful registration screen
-  if (created) {
-    return (
-      <div className="success">
-        <CircleCheck aria-hidden="true" />
-
-        <h1>Account created!</h1>
-
-        <p role="status">
-          Welcome to PocketFlow. Your account is ready.
-        </p>
+        <p>{children}</p>
 
         <button
           className="primary"
           type="button"
+          onClick={() => dialog.current.close()}
+        >
+          Close
+        </button>
+      </dialog>
+    </>
+  );
+}
+
+export default function Signup({ onLogin }) {
+  const [busy, setBusy] = useState(false);
+
+  const [error, setError] = useState("");
+
+  const [created, setCreated] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+
+    if (busy) {
+      return;
+    }
+
+    const data = new FormData(
+      event.currentTarget
+    );
+
+    const name = data.get("name").trim();
+
+    const email = data.get("email").trim();
+
+    const phone = data.get("phone").trim();
+
+    const password = data.get("password");
+
+    if (!name) {
+      return setError("Enter your full name.");
+    }
+
+    if (
+      !password.trim() ||
+      [...password].length < 8
+    ) {
+      return setError(
+        "Use at least 8 characters for your password."
+      );
+    }
+
+    setError("");
+
+    setBusy(true);
+
+    try {
+      const result = await api(
+        "/auth/signup",
+        {
+          method: "POST",
+
+          body: {
+            name,
+            email,
+            phone,
+            password,
+            accepted: data.has("accepted")
+          }
+        }
+      );
+
+      setCreated(result);
+    } catch (err) {
+      setError(
+        err.status === 409
+          ? "User already exists. Try logging in."
+          : err.message
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (created) {
+    return (
+      <div className="success">
+        <CircleCheck />
+
+        <h1>Welcome to PocketFlow!</h1>
+
+        <p role="status">
+          {created.welcomeQueued
+            ? "Your welcome email is on its way. You can log in now."
+            : "Your account is ready. We couldn’t send the welcome email, but you can log in now."}
+        </p>
+
+        <button
+          className="primary"
           autoFocus
           onClick={onLogin}
         >
           Log in
-
-          <ArrowRight
-            size={20}
-            aria-hidden="true"
-          />
+          <ArrowRight size={18} />
         </button>
       </div>
     );
   }
 
-  // Signup form
   return (
-    <>
-      <h1>Create your account</h1>
+    <div className="wf-auth">
+      <h1>Create an account</h1>
 
       <p className="intro">
-        Sign up to track your everyday spending.
+        Start tracking your expenses with AI.
       </p>
 
       <form
         method="post"
-        noValidate
-        onSubmit={handleSubmit}
-        aria-busy={loading}
+        onSubmit={submit}
+        onInput={() => setError("")}
+        aria-busy={busy}
       >
-        {fields.map(
-          ({
-            name,
-            label,
-            type,
-            placeholder,
-            icon: Icon,
-          }) => {
-            const isPassword = name === "password";
+        <fieldset disabled={busy}>
+          <Field
+            icon={UserRound}
+            label="Full name"
+            name="name"
+            placeholder="Your full name"
+            autoComplete="name"
+            maxLength={100}
+          />
 
-            const error = touched[name]
-              ? errors[name]
-              : "";
+          <Field
+            icon={Mail}
+            label="Email address"
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            autoComplete="email"
+            maxLength={254}
+            hint="Use a real address. We’ll send your welcome email here."
+          />
 
-            const valid =
-              !errors[name] &&
-              (touched[name] || isPassword);
+          <Field
+            icon={Phone}
+            label="Phone number"
+            name="phone"
+            type="tel"
+            placeholder="9876543210"
+            autoComplete="tel-national"
+            inputMode="numeric"
+            pattern="[0-9]{10}"
+            title="Enter 10 digits without spaces."
+            hint="Enter your 10-digit mobile number."
+          />
 
-            let hint = "";
+          <Field
+            icon={LockKeyhole}
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            placeholder="Create a password"
+            hint="Use at least 8 characters."
+          />
 
-            if (isPassword) {
-              hint = formData.password
-                ? errors.password ||
-                  "Length requirement met."
-                : "Use at least 8 characters.";
-            }
-
-            return (
-              <div key={name}>
-                <label htmlFor={name}>
-                  {label}
-                </label>
-
-                <div
-                  className={
-                    error
-                      ? "control invalid"
-                      : "control"
-                  }
-                >
-                  {valid ? (
-                    <CircleCheck
-                      size={20}
-                      color="#16865c"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <Icon
-                      size={20}
-                      aria-hidden="true"
-                    />
-                  )}
-
-                  <input
-                    id={name}
-                    name={name}
-                    type={
-                      isPassword && showPassword
-                        ? "text"
-                        : type
-                    }
-                    placeholder={placeholder}
-                    autoComplete={
-                      isPassword
-                        ? "new-password"
-                        : name
-                    }
-                    value={formData[name]}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    onKeyDown={
-                      isPassword
-                        ? checkCapsLock
-                        : undefined
-                    }
-                    onKeyUp={
-                      isPassword
-                        ? checkCapsLock
-                        : undefined
-                    }
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={name + "-help"}
-                    readOnly={loading}
-                    required
-                  />
-
-                  {isPassword && (
-                    <button
-                      className="toggle"
-                      type="button"
-                      disabled={loading}
-                      aria-label={
-                        showPassword
-                          ? "Hide password"
-                          : "Show password"
-                      }
-                      onClick={() =>
-                        setShowPassword(
-                          (previous) => !previous
-                        )
-                      }
-                    >
-                      {showPassword ? (
-                        <EyeOff size={20} />
-                      ) : (
-                        <Eye size={20} />
-                      )}
-                    </button>
-                  )}
-                </div>
-
-                <p
-                  className={
-                    error
-                      ? "help error"
-                      : "help"
-                  }
-                  id={name + "-help"}
-                  aria-live="polite"
-                >
-                  {error || hint}
-
-                  {isPassword && capsLock && (
-                    <strong>
-                      {" "}Caps Lock is on.
-                    </strong>
-                  )}
-                </p>
-              </div>
-            );
-          }
-        )}
-
-        {/* Signup button */}
-
-        <button
-          className="primary"
-          type="submit"
-          disabled={loading}
-        >
-          {loading
-            ? "Creating account…"
-            : "Sign up"}
-
-          {!loading && (
-            <ArrowRight
-              size={20}
-              aria-hidden="true"
+          <div className="wf-consent">
+            <input
+              id="accepted"
+              type="checkbox"
+              name="accepted"
+              required
+              aria-labelledby="agreement"
             />
+
+            <div id="agreement">
+              <label htmlFor="accepted">
+                I agree to the{" "}
+              </label>
+
+              <Policy
+                id="terms"
+                title="Terms of Service"
+              >
+                Use PocketFlow for your own records.
+                Keep your login private. Check automatic
+                categories and totals before relying on
+                them. Premium members can compare
+                spending totals with other members.
+              </Policy>
+
+              {" and "}
+
+              <Policy
+                id="privacy"
+                title="Privacy Policy"
+              >
+                PocketFlow stores your name, email,
+                phone, password hash, agreement time
+                and transactions. Brevo handles account
+                emails. Your descriptions are sent to
+                Gemini for categorization. Premium
+                members can see participant names and
+                totals. This browser stores your login
+                token and display preferences.
+              </Policy>
+
+              .
+            </div>
+          </div>
+
+          {error && (
+            <p
+              className="wf-error"
+              role="alert"
+            >
+              {error}
+            </p>
           )}
-        </button>
 
-        {/* Server error messages */}
-
-        {formError ? (
-          <p
-            className="help error"
-            role="alert"
+          <button
+            className="primary"
+            type="submit"
           >
-            {formError}
-          </p>
-        ) : null}
-      </form>
+            {busy
+              ? "Creating account…"
+              : "Create account"}
 
-      {/* Navigation to login page */}
+            <ArrowRight size={18} />
+          </button>
+        </fieldset>
+      </form>
 
       <p className="note">
         Already have an account?
 
         <button
           type="button"
+          disabled={busy}
           onClick={onLogin}
-          disabled={loading}
-          style={{
-            color: "var(--purple)",
-            fontWeight: 800,
-          }}
         >
           Log in
         </button>
       </p>
-    </>
+    </div>
   );
 }

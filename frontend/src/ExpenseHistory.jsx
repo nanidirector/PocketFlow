@@ -310,14 +310,22 @@ export default function ExpenseHistory({
                   {/* Expense description */}
 
                   <div className="pf-details">
-                    <strong>
-                      {row.description}
-                    </strong>
+  <div>
+    <strong>
+      {row.description}
+    </strong>
 
-                    <small>
-                      {row.category}
-                    </small>
-                  </div>
+    {row.note && (
+      <p className="pf-row-note">
+        {row.note}
+      </p>
+    )}
+  </div>
+
+  <small>
+    {row.category}
+  </small>
+</div>
 
                   {/* Expense amount */}
 

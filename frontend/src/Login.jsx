@@ -1,229 +1,136 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useState } from "react";
 
 import axios from "axios";
 
 import {
   Mail,
   LockKeyhole,
-  Eye,
-  EyeOff,
   ArrowRight,
-  LoaderCircle,
-  MailCheck,
+  MailCheck
 } from "lucide-react";
+
+import Field from "./Field.jsx";
 
 import {
   api,
-  saveToken,
+  saveToken
 } from "./api.js";
 
 export default function Login({
-  onSignup,
   onLogin,
+  onSignup
 }) {
   const [mode, setMode] = useState("login");
 
   const [email, setEmail] = useState("");
 
-  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const [loading, setLoading] = useState(false);
-
-  const [caps, setCaps] = useState(false);
-
-  const [errors, setErrors] = useState({});
-
-  const pending = useRef(null);
+  const [error, setError] = useState("");
 
   const forgot = mode === "forgot";
 
-  useEffect(() => {
-    return () => {
-      pending.current?.abort();
-    };
-  }, []);
-
   function switchMode(next) {
-    if (pending.current) return;
-
-    setErrors({});
-    setVisible(false);
-    setCaps(false);
+    setError("");
     setMode(next);
   }
 
-  function checkCaps(event) {
-    setCaps(
-      event.getModifierState("CapsLock")
-    );
-  }
-
-  async function handleSubmit(event) {
+  async function submit(event) {
     event.preventDefault();
 
-    if (pending.current) return;
-
-    const fields = event.currentTarget.elements;
-
-    const emailField =
-      fields.namedItem("email");
-
-    const passwordField =
-      fields.namedItem("password");
-
-    const address = emailField.value.trim();
-
-    if (!address || !emailField.validity.valid) {
-      setErrors({
-        email: "Enter a valid email address.",
-      });
-
-      emailField.focus();
-
+    if (busy) {
       return;
     }
 
-    if (!forgot && !passwordField.value) {
-      setErrors({
-        password: "Enter your password.",
-      });
+    const data = new FormData(
+      event.currentTarget
+    );
 
-      passwordField.focus();
+    const address = data.get("email").trim();
 
-      return;
-    }
+    setError("");
 
-    const controller = new AbortController();
-
-    const { signal } = controller;
-
-    pending.current = controller;
-
-    setLoading(true);
-    setVisible(false);
-    setErrors({});
+    setBusy(true);
 
     try {
       if (forgot) {
-        await axios.post(
+        const response = await axios.post(
           "/password/forgotpassword",
           {
-            email: address,
+            email: address
           },
           {
-            signal,
-            timeout: 12000,
+            timeout: 15000
           }
         );
 
-        if (!signal.aborted) {
-          setMode("sent");
+        if (!response.data?.message) {
+          throw new Error(
+            "Check the password reset service."
+          );
         }
+
+        setMode("sent");
 
         return;
       }
 
-      const data = await api("/auth/login", {
-        method: "POST",
+      const result = await api(
+        "/auth/login",
+        {
+          method: "POST",
 
-        body: {
-          email: address,
-          password: passwordField.value,
-        },
-
-        signal,
-      });
-
-      if (signal.aborted) return;
+          body: {
+            email: address,
+            password: data.get("password")
+          }
+        }
+      );
 
       if (
-        !data?.user?.id ||
-        typeof data.token !== "string" ||
-        !data.token.trim()
+        !result.token ||
+        !result.user?.id
       ) {
         throw new Error(
-          "Login response is missing the account or token."
+          "Invalid login response."
         );
       }
 
-      saveToken(data.token);
+      saveToken(result.token);
 
-      passwordField.value = "";
-
-      onLogin(data.user);
-
+      onLogin(result.user);
     } catch (err) {
-      if (signal.aborted) return;
-
       const status =
-        err.response?.status ?? err.status;
+        err.status ??
+        err.response?.status;
 
-      if (status === 429) {
-        setErrors({
-          form:
-            "Too many attempts. Please wait and try again.",
-        });
-
-      } else if (forgot) {
-        setErrors({
-          form:
-            "Could not request a reset link. Please try again.",
-        });
-
-      } else if (status === 404) {
-        setErrors({
-          email:
-            "User not found. Check your email or sign up below.",
-        });
-
-        emailField.focus();
-
-      } else if (status === 401) {
-        setErrors({
-          password:
-            "Incorrect password. Please try again.",
-        });
-
-        passwordField.focus();
-
-        passwordField.select();
-
-      } else {
-        setErrors({
-          form:
-            err.message ||
-            "Login failed. Please try again.",
-        });
-      }
-
+      setError(
+        !forgot &&
+        [401, 404].includes(status)
+          ? "Check your email and password."
+          : err.response?.data?.message ||
+            err.message
+      );
     } finally {
-      pending.current = null;
-
-      if (!signal.aborted) {
-        setLoading(false);
-      }
+      setBusy(false);
     }
   }
 
   if (mode === "sent") {
     return (
       <div className="success">
-        <MailCheck aria-hidden="true" />
+        <MailCheck />
 
         <h1>Check your inbox</h1>
 
         <p role="status">
-          If an account exists for this email,
-          you’ll receive a password reset link.
+          If your email is registered, use the
+          newest reset link within 15 minutes.
         </p>
 
         <button
-          type="button"
           className="primary"
+          autoFocus
           onClick={() => switchMode("login")}
         >
           Back to log in
@@ -233,7 +140,7 @@ export default function Login({
   }
 
   return (
-    <>
+    <div className="wf-auth">
       <h1>
         {forgot
           ? "Forgot password?"
@@ -242,191 +149,82 @@ export default function Login({
 
       <p className="intro">
         {forgot
-          ? "Enter your PocketFlow email to request a password reset link."
-          : "Log in to your PocketFlow account."}
+          ? "Enter your account email to receive a reset link."
+          : "Log in to see where your money went."}
       </p>
 
       <form
-        key={mode}
         method="post"
-        noValidate
-        onSubmit={handleSubmit}
-        aria-busy={loading}
+        onSubmit={submit}
+        onInput={() => setError("")}
+        aria-busy={busy}
       >
-        <label htmlFor="email">
-          Email address
-        </label>
-
-        <div
-          className={
-            errors.email
-              ? "control invalid"
-              : "control"
-          }
-        >
-          <Mail
-            size={19}
-            aria-hidden="true"
-          />
-
-          <input
-            id="email"
+        <fieldset disabled={busy}>
+          <Field
+            icon={Mail}
+            label="Email address"
             name="email"
             type="email"
             autoComplete={
               forgot ? "email" : "username"
             }
-            placeholder="you@example.com"
-            autoCapitalize="none"
-            spellCheck={false}
-            autoFocus={forgot}
+            maxLength={254}
             value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setErrors({});
-            }}
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby="email-help"
-            readOnly={loading}
-            required
+            onChange={event =>
+              setEmail(event.target.value)
+            }
+            placeholder="you@example.com"
           />
-        </div>
 
-        <p
-          id="email-help"
-          className="help error"
-          aria-live="polite"
-        >
-          {errors.email}
-        </p>
-
-        {!forgot && (
-          <>
-            <label htmlFor="password">
-              Password
-            </label>
-
-            <div
-              className={
-                errors.password
-                  ? "control invalid"
-                  : "control"
-              }
-            >
-              <LockKeyhole
-                size={19}
-                aria-hidden="true"
-              />
-
-              <input
-                id="password"
-                name="password"
-                type={
-                  visible ? "text" : "password"
-                }
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                onKeyDown={checkCaps}
-                onKeyUp={checkCaps}
-                onBlur={() => setCaps(false)}
-                onChange={() => setErrors({})}
-                aria-invalid={Boolean(
-                  errors.password
-                )}
-                aria-describedby="password-help"
-                readOnly={loading}
-                required
-              />
-
-              <button
-                type="button"
-                className="toggle"
-                disabled={loading}
-                aria-label={
-                  visible
-                    ? "Hide password"
-                    : "Show password"
-                }
-                onClick={() =>
-                  setVisible((value) => !value)
-                }
-              >
-                {visible ? (
-                  <EyeOff size={19} />
-                ) : (
-                  <Eye size={19} />
-                )}
-              </button>
-            </div>
-
-            <p
-              className="help error"
-              id="password-help"
-              aria-live="polite"
-            >
-              {errors.password}
-
-              {caps && (
-                <strong>
-                  {" "}Caps Lock is on.
-                </strong>
-              )}
-            </p>
-          </>
-        )}
-
-        <button
-          className="primary"
-          type="submit"
-          disabled={loading}
-        >
-          {loading
-            ? forgot
-              ? "Sending…"
-              : "Logging in…"
-            : forgot
-            ? "Send reset link"
-            : "Log in"}
-
-          {loading ? (
-            <LoaderCircle
-              className="wait"
-              size={19}
-              aria-hidden="true"
-            />
-          ) : (
-            <ArrowRight
-              size={19}
-              aria-hidden="true"
+          {!forgot && (
+            <Field
+              icon={LockKeyhole}
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Your password"
             />
           )}
-        </button>
 
-        {errors.form && (
-          <p
-            className="help error"
-            role="alert"
+          {error && (
+            <p
+              className="wf-error"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="primary"
           >
-            {errors.form}
-          </p>
-        )}
+            {busy
+              ? "Please wait…"
+              : forgot
+                ? "Send reset link"
+                : "Log in"}
+
+            <ArrowRight size={18} />
+          </button>
+        </fieldset>
       </form>
 
-      <p className="note">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() =>
-            switchMode(
-              forgot ? "login" : "forgot"
-            )
-          }
-        >
-          {forgot
-            ? "Back to log in"
-            : "Forgot password?"}
-        </button>
-      </p>
+      <button
+        className="wf-forgot"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          switchMode(
+            forgot ? "login" : "forgot"
+          )
+        }
+      >
+        {forgot
+          ? "Back to log in"
+          : "Forgot password?"}
+      </button>
 
       {!forgot && (
         <p className="note">
@@ -434,13 +232,13 @@ export default function Login({
 
           <button
             type="button"
+            disabled={busy}
             onClick={onSignup}
-            disabled={loading}
           >
-            Sign up
+            Create account
           </button>
         </p>
       )}
-    </>
+    </div>
   );
 }

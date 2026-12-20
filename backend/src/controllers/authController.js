@@ -11,6 +11,9 @@ const {
   generateAccessToken,
 } = require("../services/tokenService");
 
+const {
+  sendEmail
+} = require("../services/brevoService");
 // =========================================
 // PUBLIC USER INFORMATION
 // =========================================
@@ -57,47 +60,228 @@ function readCredentials(body) {
 // =========================================
 
 async function signup(req, res) {
+  const body = req.body || {};
+
   const name =
-    typeof req.body?.name === "string"
-      ? req.body.name.trim()
+    typeof body.name === "string"
+      ? body.name.trim()
       : "";
 
-  const credentials = readCredentials(req.body);
+  const phone =
+    typeof body.phone === "string"
+      ? body.phone.trim()
+      : "";
+
+  const credentials = readCredentials(body);
 
   if (
+    !credentials ||
     !name ||
-    name.length > 100 ||
-    !credentials
+    name.length > 100
   ) {
     return res.status(400).json({
-      message: "Check your name, email and password.",
+      message: "Check your name, email and password."
     });
   }
 
-  const { email, password } = credentials;
+  if (!/^[0-9]{10}$/.test(phone)) {
+    return res.status(400).json({
+      message: "Enter a 10-digit mobile number."
+    });
+  }
+
+  if (body.accepted !== true) {
+    return res.status(400).json({
+      message: "Accept the terms and privacy policy."
+    });
+  }
+
+  const {
+    email,
+    password
+  } = credentials;
 
   if ([...password].length < 8) {
     return res.status(400).json({
-      message: "Use at least 8 characters.",
+      message: "Use at least 8 characters."
     });
   }
 
-  // Hash password using Argon2
+  const passwordHash = await hashPassword(
+    password
+  );
 
-  const passwordHash = await hashPassword(password);
+  await User.sequelize.transaction(
+    async transaction => {
+      await User.create(
+        {
+          name,
+          email,
+          phone,
+          passwordHash,
+          isPremium: false,
+          termsAcceptedAt: new Date()
+        },
+        {
+          transaction
+        }
+      );
+    }
+  );
 
-  // Every new user starts with free membership.
-  // The existing error handler handles duplicate email.
+  let welcomeQueued = false;
 
-  await User.create({
-    name,
-    email,
-    passwordHash,
-    isPremium: false,
-  });
+  try {
+    const url = new URL(
+      "/login",
+      process.env.FRONTEND_URL
+    );
+
+    if (
+      url.protocol !== "https:" &&
+      !(
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(
+          url.hostname
+        )
+      )
+    ) {
+      throw new Error(
+        "Invalid frontend URL"
+      );
+    }
+
+    const link = url.origin + "/login";
+
+    await sendEmail(
+      email,
+
+      "Welcome to PocketFlow",
+
+      "Your account is ready. Log in to record your first expense. " +
+        link,
+
+      `
+      <div style="
+        background:#f5f3ff;
+        padding:32px 14px;
+        font-family:Arial,sans-serif;
+        color:#211b41;
+      ">
+
+        <div style="
+          max-width:520px;
+          margin:auto;
+          background:#ffffff;
+          border-radius:22px;
+          padding:34px;
+        ">
+
+          <strong style="
+            color:#5943d6;
+            font-size:24px;
+          ">
+            PocketFlow
+          </strong>
+
+          <h1 style="
+            font-size:28px;
+            margin:28px 0 12px;
+          ">
+            Welcome to PocketFlow!
+          </h1>
+
+          <p style="
+            color:#625e78;
+            font-size:16px;
+            line-height:1.7;
+          ">
+            Your account is ready. You can now
+            track your everyday expenses and
+            understand where your money goes.
+          </p>
+
+          <div style="
+            background:#f3efff;
+            padding:20px;
+            border-radius:15px;
+            margin:24px 0;
+          ">
+
+            <strong style="
+              color:#5943d6;
+              font-size:17px;
+            ">
+              Start with your first expense
+            </strong>
+
+            <p style="
+              color:#625e78;
+              line-height:1.6;
+              margin-bottom:0;
+            ">
+              Enter an amount and a description.
+              PocketFlow will automatically
+              suggest a category using AI.
+            </p>
+
+          </div>
+
+          <a
+            href="${link}"
+            style="
+              display:inline-block;
+              padding:15px 25px;
+              background:#5943d6;
+              color:white;
+              border-radius:12px;
+              text-decoration:none;
+              font-weight:bold;
+            "
+          >
+            Log in to PocketFlow →
+          </a>
+
+          <hr style="
+            border:0;
+            border-top:1px solid #e8e3f6;
+            margin:30px 0 20px;
+          ">
+
+          <p style="
+            color:#78738c;
+            font-size:13px;
+            line-height:1.6;
+          ">
+            If you didn’t create this account,
+            you can ignore this email.
+          </p>
+
+          <p style="
+            color:#5943d6;
+            font-size:13px;
+            font-weight:bold;
+          ">
+            Small steps. Bigger horizons.
+          </p>
+
+        </div>
+
+      </div>
+      `
+    );
+
+    welcomeQueued = true;
+  } catch (err) {
+    console.warn(
+      "PocketFlow welcome email failed",
+      err.status || err.name
+    );
+  }
 
   return res.status(201).json({
     message: "Account created successfully",
+    welcomeQueued
   });
 }
 

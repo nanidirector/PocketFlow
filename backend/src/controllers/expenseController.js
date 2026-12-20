@@ -1,7 +1,5 @@
 const db = require("../config/database");
-
 const User = require("../models/User");
-
 const Expense = require("../models/Expense");
 
 const {
@@ -9,9 +7,9 @@ const {
   categories,
 } = require("../services/expenseInput");
 
-// ==========================================
+// ========================================
 // EXPENSE RESPONSE FIELDS
-// ==========================================
+// ========================================
 
 const fields = [
   "id",
@@ -21,14 +19,96 @@ const fields = [
   "createdAt",
 ];
 
-// ==========================================
-// GET ALL EXPENSES OF LOGGED-IN USER
-// ==========================================
+// ========================================
+// FORMAT EXPENSE RESPONSE
+// ========================================
+
+function publicExpense(row) {
+  return Object.fromEntries(
+    fields.map((key) => [key, row[key]])
+  );
+}
+
+// VALIDATE EXPENSE ID
+
+function validId(id) {
+  return (
+    /^[1-9]\d{0,9}$/.test(id) &&
+    Number(id) <= 2147483647
+  );
+}
+
+// 
+// CONVERT RUPEES INTO PAISE
+
+function paise(amount) {
+  const match =
+    /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(amount));
+
+  if (!match) {
+    throw new Error("Invalid stored amount");
+  }
+
+  return (
+    BigInt(match[1]) * 100n +
+    BigInt((match[2] || "").padEnd(2, "0"))
+  );
+}
+
+// UPDATE USER TOTAL EXPENSE
+
+async function changeTotal(
+  user,
+  added,
+  removed,
+  t
+) {
+  const next =
+    paise(user.totalExpense) +
+    paise(added) -
+    paise(removed);
+
+  if (next < 0n) {
+    throw new Error(
+      "Expense total needs reconciliation"
+    );
+  }
+
+  const totalExpense =
+    String(next / 100n) +
+    "." +
+    String(next % 100n).padStart(2, "0");
+
+  await user.update(
+    { totalExpense },
+    { transaction: t }
+  );
+}
+
+// MANAGED TRANSACTION
+
+async function withAccount(userId, work) {
+  return db.transaction(async (t) => {
+    const user = await User.findByPk(userId, {
+      attributes: ["id", "totalExpense"],
+
+      transaction: t,
+
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!user) {
+      throw new Error(
+        "Account no longer exists"
+      );
+    }
+
+    return work(user, t);
+  });
+}
 
 async function listExpenses(req, res) {
-
   const expenses = await Expense.findAll({
-
     where: {
       userId: req.user.id,
     },
@@ -39,7 +119,6 @@ async function listExpenses(req, res) {
       ["createdAt", "DESC"],
       ["id", "DESC"],
     ],
-
   });
 
   return res.status(200).json({
@@ -48,18 +127,9 @@ async function listExpenses(req, res) {
   });
 }
 
-// ==========================================
-// ADD NEW EXPENSE
-// ==========================================
 
 async function addExpense(req, res) {
-
-  // Validate the incoming expense.
-
-  const {
-    value,
-    error,
-  } = readExpense(req.body);
+  const { value, error } = readExpense(req.body);
 
   if (error) {
     return res.status(400).json({
@@ -67,163 +137,182 @@ async function addExpense(req, res) {
     });
   }
 
-  // Get the authenticated user's ID.
+  const expense = await withAccount(
+    req.user.id,
 
-  const userId = req.user.id;
+    async (user, t) => {
+      // Step 1. Create the expense
 
-  // ======================================
-  // START DATABASE TRANSACTION
-  // ======================================
-
-  const row = await db.transaction(
-
-    async (transaction) => {
-
-      // STEP 1
-      // Atomically increase the user's total.
-
-      await User.increment(
-        "totalExpense",
-
-        {
-          by: Number(value.amount),
-
-          where: {
-            id: userId,
-          },
-
-          transaction,
-        }
-      );
-
-      // STEP 2
-      // Insert the expense into the database.
-
-      const expense = await Expense.create(
-
+      const row = await Expense.create(
         {
           ...value,
-          userId,
+          userId: user.id,
         },
-
         {
-          transaction,
+          transaction: t,
         }
       );
 
-      // Returning successfully commits
-      // both database operations.
+      // Step 2. Update totalExpense
 
-      return expense;
+      await changeTotal(
+        user,
+        row.amount,
+        0,
+        t
+      );
+
+      // Sequelize commits when this succeeds
+
+      return publicExpense(row);
     }
   );
 
-  // ======================================
-  // PREPARE FRONTEND RESPONSE
-  // ======================================
-
-  const expense = Object.fromEntries(
-    fields.map(key => [
-      key,
-      row[key],
-    ])
-  );
+  // Respond only after the transaction commits
 
   return res.status(201).json({
     expense,
   });
 }
 
-// ==========================================
-// DELETE EXPENSE
-// ==========================================
+async function findOwned(id, userId, t) {
+  return Expense.findOne({
+    where: {
+      id: Number(id),
+      userId,
+    },
 
-async function deleteExpense(req, res) {
+    transaction: t,
 
+    lock: t.LOCK.UPDATE,
+  });
+}
+
+// ========================================
+// UPDATE EXPENSE
+// PUT /api/expenses/:id
+// ========================================
+
+async function updateExpense(req, res) {
   const { id } = req.params;
 
-  const userId = req.user.id;
-
-  // Validate the expense ID.
-
-  if (
-    !/^[1-9]\d{0,9}$/.test(id) ||
-    Number(id) > 2147483647
-  ) {
+  if (!validId(id)) {
     return res.status(400).json({
       message: "Invalid expense ID.",
     });
   }
 
-  // ======================================
-  // START DATABASE TRANSACTION
-  // ======================================
+  const { value, error } = readExpense(req.body);
 
-  const deleted = await db.transaction(
+  if (error) {
+    return res.status(400).json({
+      message: error,
+    });
+  }
 
-    async (transaction) => {
+  const expense = await withAccount(
+    req.user.id,
 
-      // STEP 1
-      // Find the expense belonging to this user.
-      // Lock it during deletion.
+    async (user, t) => {
+      // Step 1. Find the existing expense
 
-      const expense = await Expense.findOne({
+      const row = await findOwned(
+        id,
+        user.id,
+        t
+      );
 
-        where: {
-          id: Number(id),
-          userId,
-        },
+      if (!row) {
+        return null;
+      }
 
-        attributes: [
-          "id",
-          "amount",
-        ],
+      // Step 2. Recalculate totalExpense
 
-        transaction,
+      await changeTotal(
+        user,
+        value.amount,
+        row.amount,
+        t
+      );
 
-        lock: transaction.LOCK.UPDATE,
+      // Step 3. Update the expense
+
+      await row.update(value, {
+        transaction: t,
       });
 
-      // The expense may have already been
-      // deleted or may belong to another user.
+      return publicExpense(row);
+    }
+  );
 
-      if (!expense) {
+  if (!expense) {
+    return res.status(404).json({
+      message: "Expense not found.",
+    });
+  }
+
+  return res.status(200).json({
+    expense,
+  });
+}
+
+
+async function deleteExpense(req, res) {
+  const { id } = req.params;
+
+  if (!validId(id)) {
+    return res.status(400).json({
+      message: "Invalid expense ID.",
+    });
+  }
+
+  const deleted = await withAccount(
+    req.user.id,
+
+    async (user, t) => {
+      // Step 1. Find the user's expense
+
+      const row = await findOwned(
+        id,
+        user.id,
+        t
+      );
+
+      if (!row) {
         return false;
       }
 
-      // STEP 2
-      // Deduct the original expense amount.
+      // Step 2. Subtract the expense amount
 
-      await User.decrement(
-        "totalExpense",
-
-        {
-          by: Number(expense.amount),
-
-          where: {
-            id: userId,
-          },
-
-          transaction,
-        }
+      await changeTotal(
+        user,
+        0,
+        row.amount,
+        t
       );
 
-      // STEP 3
-      // Delete the expense.
+      // Step 3. Delete the expense
 
-      await expense.destroy({
-        transaction,
+      const count = await Expense.destroy({
+        where: {
+          id: row.id,
+          userId: user.id,
+        },
+
+        transaction: t,
       });
 
-      // Commit both operations.
+      // Step 4. Roll back if deletion failed
+
+      if (count !== 1) {
+        throw new Error(
+          "Expense deletion failed"
+        );
+      }
 
       return true;
     }
   );
-
-  // ======================================
-  // EXPENSE NOT FOUND
-  // ======================================
 
   if (!deleted) {
     return res.status(404).json({
@@ -231,19 +320,15 @@ async function deleteExpense(req, res) {
     });
   }
 
-  // ======================================
-  // SUCCESSFUL DELETE
-  // ======================================
+  // Transaction committed successfully
 
   return res.status(204).end();
 }
 
-// ==========================================
-// EXPORT CONTROLLERS
-// ==========================================
 
 module.exports = {
   listExpenses,
   addExpense,
+  updateExpense,
   deleteExpense,
 };

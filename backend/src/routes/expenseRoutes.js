@@ -1,45 +1,36 @@
 const express = require("express");
 
-// Import JWT authentication middleware
 const {
   requireUser,
 } = require("../middleware/authMiddleware");
 
-// Import expense controllers
 const {
-  addExpense,
   listExpenses,
+  addExpense,
+  updateExpense,
   deleteExpense,
 } = require("../controllers/expenseController");
 
 const router = express.Router();
 
-// =========================================
-// PROTECT ALL EXPENSE ROUTES USING JWT
-// =========================================
+// Protect all expense routes
 
 router.use(requireUser);
 
-// =========================================
-// ADD EXPENSE
-// =========================================
-
-router.post("/", addExpense);
-
-// =========================================
-// FETCH USER EXPENSES
-// =========================================
+// Get expenses
 
 router.get("/", listExpenses);
 
-// =========================================
-// DELETE EXPENSE
-// =========================================
+// Add expense
+
+router.post("/", addExpense);
+
+// Update expense
+
+router.put("/:id", updateExpense);
+
+// Delete expense
 
 router.delete("/:id", deleteExpense);
-
-// =========================================
-// EXPORT ROUTER
-// =========================================
 
 module.exports = router;

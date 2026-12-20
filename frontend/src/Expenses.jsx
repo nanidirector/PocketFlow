@@ -19,6 +19,12 @@ import {
   clearToken,
 } from "./api.js";
 
+import Reports from "./Reports.jsx";
+
+import Pagination, {
+  useExpensePage,
+} from "./Pagination.jsx";
+
 import ExpenseHistory from "./ExpenseHistory.jsx";
 
 import PremiumButton, {
@@ -27,14 +33,13 @@ import PremiumButton, {
 
 import "./expenses.css";
 
-import Reports, { isIncome } from "./Reports.jsx";
-
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
 });
 
 const calendar = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
   weekday: "long",
   day: "numeric",
   month: "long",
@@ -45,36 +50,21 @@ function money(amount) {
   return currency.format(Number(amount));
 }
 
-function total(rows) {
-  const paise = rows.reduce((sum, row) => {
-    const [whole, fraction = ""] = String(
-      row.amount
-    ).split(".");
+function Summary({ days, today }) {
+  const key = today.toLocaleDateString(
+    "sv-SE",
+    {
+      timeZone: "Asia/Kolkata",
+    }
+  );
 
-    return (
-      sum +
-      Number(whole) * 100 +
-      Number(fraction.padEnd(2, "0"))
-    );
-  }, 0);
+  const day = days.filter(
+    (r) => r.day === key
+  );
 
-  return money(paise / 100);
-}
-
-function Summary({ expenses, today }) {
-  const month = expenses.filter((row) => {
-    const date = new Date(row.createdAt);
-
-    return (
-      date.getFullYear() === today.getFullYear() &&
-      date.getMonth() === today.getMonth()
-    );
-  });
-
-  const day = month.filter(
-    (row) =>
-      new Date(row.createdAt).getDate() ===
-      today.getDate()
+  const month = days.filter(
+    (r) =>
+      r.day.startsWith(key.slice(0, 7))
   );
 
   return (
@@ -85,18 +75,34 @@ function Summary({ expenses, today }) {
       {[
         ["Spent today", day],
         ["This month", month],
-      ].map(([label, rows]) => (
-        <div key={label}>
-          <p>{label}</p>
+      ].map(([label, rows]) => {
+        const count = rows.reduce(
+          (a, r) => a + r.count,
+          0
+        );
 
-          <strong>{total(rows)}</strong>
+        const sum = rows.reduce(
+          (a, r) => a + r.expense,
+          0
+        );
 
-          <span>
-            {rows.length}{" "}
-            {rows.length === 1 ? "expense" : "expenses"}
-          </span>
-        </div>
-      ))}
+        return (
+          <div key={label}>
+            <p>{label}</p>
+
+            <strong>
+              {money(sum / 100)}
+            </strong>
+
+            <span>
+              {count}{" "}
+              {count === 1
+                ? "expense"
+                : "expenses"}
+            </span>
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -109,8 +115,12 @@ function ExpenseForm({
   request,
 }) {
   const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
+
+  const [description, setDescription] =
+    useState("");
+
   const [result, setResult] = useState(null);
+
   const [error, setError] = useState("");
 
   const amountInput = useRef(null);
@@ -118,11 +128,15 @@ function ExpenseForm({
   const text = description.trim();
 
   const current =
-    result?.text === text ? result : null;
+    result?.text === text
+      ? result
+      : null;
 
   const category = current?.category || "";
 
-  const pending = Boolean(text && !current);
+  const pending = Boolean(
+    text && !current
+  );
 
   useEffect(() => {
     if (!text || current) return;
@@ -133,18 +147,25 @@ function ExpenseForm({
 
     const timer = setTimeout(async () => {
       try {
-        const data = await request("/ai/analyze", {
-          method: "POST",
-          body: {
-            mode: "category",
-            text,
-          },
-          signal,
-        });
+        const data = await request(
+          "/ai/analyze",
+          {
+            method: "POST",
+
+            body: {
+              mode: "category",
+              text,
+            },
+
+            signal,
+          }
+        );
 
         if (signal.aborted) return;
 
-        if (!categories.includes(data?.category)) {
+        if (
+          !categories.includes(data?.category)
+        ) {
           throw new Error(
             "The AI returned an unknown category."
           );
@@ -158,6 +179,7 @@ function ExpenseForm({
         if (!signal.aborted) {
           setResult({
             text,
+
             error:
               err.message ||
               "Could not detect the category.",
@@ -168,14 +190,22 @@ function ExpenseForm({
 
     return () => {
       clearTimeout(timer);
+
       controller.abort();
     };
-  }, [text, current, categories, request]);
+  }, [
+    text,
+    current,
+    categories,
+    request,
+  ]);
 
   async function submit(event) {
     event.preventDefault();
 
-    if (busy || !text || !category) return;
+    if (busy || !text || !category) {
+      return;
+    }
 
     if (
       !/^\d{1,9}(\.\d{1,2})?$/.test(amount) ||
@@ -194,8 +224,11 @@ function ExpenseForm({
       });
 
       setAmount("");
+
       setDescription("");
+
       setResult(null);
+
       setError("");
 
       amountInput.current?.focus();
@@ -212,6 +245,7 @@ function ExpenseForm({
     >
       <h2>
         <Wallet size={21} />
+
         New expense
       </h2>
 
@@ -251,17 +285,17 @@ function ExpenseForm({
         <input
           id="description"
           name="description"
-          type="text"
           required
           maxLength={160}
-          placeholder="Lunch at Domino's"
-          autoComplete="off"
+          placeholder="Lunch at Domino’s"
           readOnly={busy}
           value={description}
           onChange={(e) => {
             setDescription(e.target.value);
 
-            if (e.target.value.trim() !== text) {
+            if (
+              e.target.value.trim() !== text
+            ) {
               setResult(null);
             }
           }}
@@ -286,7 +320,8 @@ function ExpenseForm({
           (pending
             ? "Detecting…"
             : current?.error
-)}
+              ? "Unavailable"
+              : "Automatic")}
       </output>
 
       <button
@@ -296,11 +331,16 @@ function ExpenseForm({
       >
         <Plus size={19} />
 
-        {saving ? "Saving…" : "Add expense"}
+        {saving
+          ? "Saving…"
+          : "Add expense"}
       </button>
 
       {current?.error ? (
-        <p className="pf-error" role="alert">
+        <p
+          className="pf-error"
+          role="alert"
+        >
           {current.error}{" "}
 
           <button
@@ -312,12 +352,16 @@ function ExpenseForm({
           </button>
         </p>
       ) : error ? (
-        <p className="pf-error" role="alert">
+        <p
+          className="pf-error"
+          role="alert"
+        >
           {error}
         </p>
       ) : (
         <p className="pf-ai-note">
-          Gemini uses your description to choose a category.
+          Gemini uses your description to choose
+          a category.
         </p>
       )}
     </form>
@@ -329,11 +373,15 @@ export default function Expenses({
   logo,
   onExit,
 }) {
-  const [expenses, setExpenses] = useState([]);
+  const [days, setDays] = useState([]);
 
-  const [categories, setCategories] = useState([]);
+  const [revision, setRevision] = useState(0);
 
-  const [status, setStatus] = useState("loading");
+  const [categories, setCategories] =
+    useState([]);
+
+  const [status, setStatus] =
+    useState("loading");
 
   const [action, setAction] = useState("");
 
@@ -379,7 +427,10 @@ export default function Expenses({
       }
 
       try {
-        const data = await api(path, options);
+        const data = await api(
+          path,
+          options
+        );
 
         if (getToken() !== sessionToken) {
           throw new Error(
@@ -402,8 +453,15 @@ export default function Expenses({
     [sessionToken, onExit]
   );
 
+  const history = useExpensePage(
+    request,
+    "category=" + encodeURIComponent(filter),
+    revision
+  );
+
   const activatePremium = useCallback(() => {
     profileVersion.current += 1;
+
     setPremium(true);
   }, []);
 
@@ -414,14 +472,17 @@ export default function Expenses({
 
     async function loadExpenses() {
       try {
-        const data = await request("/expenses", {
-          signal,
-        });
+        const data = await request(
+          "/expenses?view=totals",
+          {
+            signal,
+          }
+        );
 
         if (signal.aborted) return;
 
         if (
-          !Array.isArray(data?.expenses) ||
+          !Array.isArray(data?.days) ||
           !Array.isArray(data?.categories)
         ) {
           throw new Error(
@@ -429,7 +490,7 @@ export default function Expenses({
           );
         }
 
-        setExpenses(data.expenses);
+        setDays(data.days);
 
         setCategories(data.categories);
 
@@ -447,6 +508,20 @@ export default function Expenses({
         setStatus("failed");
       }
     }
+
+    loadExpenses();
+
+    return () => controller.abort();
+  }, [
+    request,
+    revision,
+    isPremium,
+  ]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const { signal } = controller;
 
     function checkSession() {
       if (getToken() === sessionToken) {
@@ -466,9 +541,12 @@ export default function Expenses({
       const version = ++profileVersion.current;
 
       try {
-        const data = await request("/auth/me", {
-          signal,
-        });
+        const data = await request(
+          "/auth/me",
+          {
+            signal,
+          }
+        );
 
         if (
           signal.aborted ||
@@ -479,20 +557,22 @@ export default function Expenses({
 
         if (data.user.id !== user.id) {
           window.location.reload();
+
           return;
         }
 
-        setPremium(data.user.isPremium === true);
+        setPremium(
+          data.user.isPremium === true
+        );
       } catch {
         return;
       }
     }
 
-    loadExpenses();
-
-    const timer = setInterval(() => {
-      setToday(new Date());
-    }, 60000);
+    const timer = setInterval(
+      () => setToday(new Date()),
+      60000
+    );
 
     window.addEventListener(
       "focus",
@@ -519,14 +599,19 @@ export default function Expenses({
         checkSession
       );
     };
-  }, [request, sessionToken, user.id]);
+  }, [
+    request,
+    sessionToken,
+    user.id,
+  ]);
 
   useEffect(() => {
     if (!notice) return;
 
-    const timer = setTimeout(() => {
-      setNotice("");
-    }, 2700);
+    const timer = setTimeout(
+      () => setNotice(""),
+      2700
+    );
 
     return () => clearTimeout(timer);
   }, [notice]);
@@ -551,10 +636,9 @@ export default function Expenses({
         );
       }
 
-      setExpenses((rows) => [
-        expense,
-        ...rows,
-      ]);
+      history.go(1);
+
+      setRevision((n) => n + 1);
 
       setToday(new Date());
 
@@ -584,9 +668,7 @@ export default function Expenses({
         }
       );
 
-      setExpenses((rows) =>
-        rows.filter((row) => row.id !== id)
-      );
+      setRevision((n) => n + 1);
 
       setNotice("Expense deleted.");
     } catch (err) {
@@ -594,9 +676,7 @@ export default function Expenses({
         throw err;
       }
 
-      setExpenses((rows) =>
-        rows.filter((row) => row.id !== id)
-      );
+      setRevision((n) => n + 1);
 
       setNotice(
         "This expense is no longer available."
@@ -616,11 +696,15 @@ export default function Expenses({
     setAction("logout");
 
     try {
-      await api("/auth/logout", {
-        method: "POST",
-        body: {},
-      });
+      await api(
+        "/auth/logout",
+        {
+          method: "POST",
+          body: {},
+        }
+      );
     } catch {
+      return;
     } finally {
       clearCheckout(user.id);
 
@@ -707,8 +791,8 @@ export default function Expenses({
             </p>
 
             <button
-              type="button"
               className="pf-retry"
+              type="button"
               onClick={() =>
                 window.location.reload()
               }
@@ -721,16 +805,15 @@ export default function Expenses({
         {status === "ready" && (
           <>
             <Summary
-  expenses={expenses.filter(
-    (row) => !isIncome(row)
-  )}
-  today={today}
-/>
+              days={days}
+              today={today}
+            />
 
-<Reports
-  expenses={expenses}
-  isPremium={isPremium}
-/>
+            <Reports
+              days={days}
+              request={request}
+              isPremium={isPremium}
+            />
 
             <div className="pf-grid">
               <ExpenseForm
@@ -741,16 +824,31 @@ export default function Expenses({
                 saving={action === "save"}
               />
 
-              <ExpenseHistory
-                expenses={expenses}
-                categories={categories}
-                filter={filter}
-                setFilter={setFilter}
-                onDelete={deleteExpense}
-                busy={busy}
-                money={money}
-                today={today}
-              />
+              <div
+                style={{
+                  minWidth: 0,
+                }}
+              >
+                {history.data && (
+                  <ExpenseHistory
+                    expenses={
+                      history.data.expenses
+                    }
+                    categories={categories}
+                    filter={filter}
+                    setFilter={setFilter}
+                    onDelete={deleteExpense}
+                    busy={busy}
+                    money={money}
+                    today={today}
+                  />
+                )}
+
+                <Pagination
+                  state={history}
+                  disabled={busy}
+                />
+              </div>
             </div>
           </>
         )}

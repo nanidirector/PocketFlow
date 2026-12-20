@@ -7,9 +7,12 @@ const {
   categories,
 } = require("../services/expenseInput");
 
-// ========================================
-// EXPENSE RESPONSE FIELDS
-// ========================================
+const {
+  Op,
+  fn,
+  col,
+  literal,
+} = require("sequelize");
 
 const fields = [
   "id",
@@ -19,9 +22,6 @@ const fields = [
   "createdAt",
 ];
 
-// ========================================
-// FORMAT EXPENSE RESPONSE
-// ========================================
 
 function publicExpense(row) {
   return Object.fromEntries(
@@ -108,22 +108,214 @@ async function withAccount(userId, work) {
 }
 
 async function listExpenses(req, res) {
-  const expenses = await Expense.findAll({
-    where: {
-      userId: req.user.id,
-    },
+  const {
+    page = "1",
+    category,
+    view = "history",
+    start,
+    end,
+  } = req.query;
+
+  const where = {
+    userId: req.user.id,
+  };
+
+  const size = 10;
+
+  if (
+    !["history", "totals", "report", "csv"].includes(view) ||
+    typeof page !== "string" ||
+    !/^[1-9]\d{0,9}$/.test(page)
+  ) {
+    return res.status(400).json({
+      message: "Invalid page or view.",
+    });
+  }
+
+  if (view === "totals") {
+    if (!req.user.isPremium) {
+      const month = new Date()
+        .toLocaleDateString("sv-SE", {
+          timeZone: "Asia/Kolkata",
+        })
+        .slice(0, 7);
+
+      where.createdAt = {
+        [Op.gte]: new Date(
+          month + "-01T00:00:00+05:30"
+        ),
+      };
+    }
+
+    const day = fn(
+      "DATE",
+      fn(
+        "CONVERT_TZ",
+        col("createdAt"),
+        db.options.timezone,
+        "+05:30"
+      )
+    );
+
+    const income =
+      "category IN ('Salary', 'Income')";
+
+    const days = await Expense.findAll({
+      where,
+
+      attributes: [
+        [day, "day"],
+
+        [
+          literal(
+            `SUM(IF(${income}, amount, 0))`
+          ),
+          "income",
+        ],
+
+        [
+          literal(
+            `SUM(IF(${income}, 0, amount))`
+          ),
+          "expense",
+        ],
+
+        [
+          literal(
+            `SUM(IF(${income}, 0, 1))`
+          ),
+          "count",
+        ],
+      ],
+
+      group: [day],
+
+      order: [[day, "ASC"]],
+
+      raw: true,
+    });
+
+    return res.json({
+      categories,
+
+      days: days.map((r) => ({
+        day: r.day,
+
+        count: Number(r.count),
+
+        income: Math.round(
+          Number(r.income) * 100
+        ),
+
+        expense: Math.round(
+          Number(r.expense) * 100
+        ),
+      })),
+    });
+  }
+
+  if (view === "history" && category) {
+    if (!categories.includes(category)) {
+      return res.status(400).json({
+        message: "Invalid category.",
+      });
+    }
+
+    where.category = category;
+  }
+
+  if (view !== "history") {
+    if (!req.user.isPremium) {
+      return res.status(403).json({
+        message: "Premium membership required.",
+      });
+    }
+
+    if (start || end) {
+      const valid = (s) =>
+        typeof s === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+        Number.isFinite(Date.parse(s)) &&
+        new Date(s).toISOString().slice(0, 10) === s;
+
+      if (
+        !valid(start) ||
+        !valid(end) ||
+        start > end
+      ) {
+        return res.status(400).json({
+          message: "Invalid dates.",
+        });
+      }
+
+      const from = new Date(
+        start + "T00:00:00+05:30"
+      );
+
+      const until = new Date(
+        end + "T00:00:00+05:30"
+      );
+
+      until.setUTCDate(
+        until.getUTCDate() + 1
+      );
+
+      where.createdAt = {
+        [Op.gte]: from,
+        [Op.lt]: until,
+      };
+    }
+  }
+
+  const direction =
+    view === "history" ? "DESC" : "ASC";
+
+  const query = {
+    where,
 
     attributes: fields,
 
     order: [
-      ["createdAt", "DESC"],
-      ["id", "DESC"],
+      ["createdAt", direction],
+      ["id", direction],
     ],
+  };
+
+  if (view === "csv") {
+    return res.json({
+      expenses: await Expense.findAll(query),
+    });
+  }
+
+  const total = await Expense.count({
+    where,
   });
 
-  return res.status(200).json({
+  const last = Math.max(
+    1,
+    Math.ceil(total / size)
+  );
+
+  const current = Math.min(
+    Number(page),
+    last
+  );
+
+  const expenses = await Expense.findAll({
+    ...query,
+
+    limit: size,
+
+    offset: (current - 1) * size,
+  });
+
+  return res.json({
     expenses,
     categories,
+    page: current,
+    size,
+    total,
+    last,
   });
 }
 

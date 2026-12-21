@@ -12,10 +12,24 @@ const ai = key
 
 const periods = ["today", "month", "all"];
 
+const { groups } = require("../services/expenseInput");
 // Analyze expense descriptions and spending questions
 
 async function analyze(req, res) {
-  const { mode, text } = req.body ?? {};
+  const {
+  mode,
+  text,
+  type = "expense"
+} = req.body ?? {};
+
+if (!["income", "expense"].includes(type)) {
+  return res.status(400).json({
+    message: "Invalid transaction type."
+  });
+}
+
+const categories =
+  groups[mode === "question" ? "expense" : type];
 
   // Validate incoming request
 
@@ -42,37 +56,55 @@ async function analyze(req, res) {
 
   // AI instructions
 
-  const task = question
+  const task =
+  !question && type === "income"
     ? `
-      Interpret a request for ONE spending category total.
+      Categorize one Indian income transaction.
 
-      Use today for today.
-      Use month for this calendar month.
-      Use all for all time.
+      Monthly wages and employer payments are Salary.
+      Client invoices and contract work are Freelance.
+      Shop revenue and business sales are Business.
+      Bank interest and fixed deposit interest are Interest.
+      Performance rewards are Bonus.
+      Money received as a present is Gift.
+      Returned purchase payments are Refund.
+      Dividends and investment returns are Investment.
 
-      If no period is given, use all.
+      Use Income when the description is unclear.
 
-      Return Unsupported for:
-      - Merchant-specific totals
-      - Other date ranges
-      - Multiple categories
-      - Unrelated requests
-
-      Never calculate monetary amounts.
+      Only return an allowed income category.
     `
-    : `
-      Categorize one Indian expense.
+    : question
+      ? `
+        Interpret a request for one spending category total.
 
-      Restaurants and groceries are Food.
-      Vehicle fuel is Petrol.
-      Cabs and public transport are Travel.
-      Clothing and online purchases are Shopping.
-      Medical expenses are Health.
-      Movies and streaming are Entertainment.
-      Electricity and utility payments are Bills.
+        Use today for today.
+        Use month for this calendar month.
+        Use all for all time.
 
-      Use Other if unclear.
-    `;
+        If no period is given, use all.
+
+        Return Unsupported for unrelated requests,
+        multiple categories, merchant-specific totals
+        or unsupported date ranges.
+
+        Never calculate monetary amounts.
+      `
+      : `
+        Categorize one Indian expense.
+
+        Restaurants and groceries are Food.
+        Vehicle fuel is Petrol.
+        Cabs and public transport are Travel.
+        Clothing and online purchases are Shopping.
+        Medical expenses are Health.
+        Movies and streaming are Entertainment.
+        Electricity and utility payments are Bills.
+
+        Use Other if unclear.
+
+        Only return an allowed expense category.
+      `;
 
   // Restrict AI output to permitted categories
 

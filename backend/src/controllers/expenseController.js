@@ -6,6 +6,7 @@ const { readExpense, categories } = require("../services/expenseInput");
 
 const fields = [
   "id",
+  "type",
   "amount",
   "description",
   "category",
@@ -43,23 +44,44 @@ function paise(amount) {
   );
 }
 
-async function changeTotal(user, added, removed, transaction) {
-  const next =
-    paise(user.totalExpense) +
-    paise(added) -
-    paise(removed);
+async function changeTotal(
+  user,
+  added,
+  removed,
+  transaction
+) {
+  const totals = {};
 
-  if (next < 0n) {
-    throw new Error("Expense total needs reconciliation");
+  for (const type of ["expense", "income"]) {
+    const field =
+      type === "income"
+        ? "totalIncome"
+        : "totalExpense";
+
+    let next = paise(user[field]);
+
+    if (added?.type === type) {
+      next += paise(added.amount);
+    }
+
+    if (removed?.type === type) {
+      next -= paise(removed.amount);
+    }
+
+    if (next < 0n) {
+      throw new Error(
+        "Inconsistent account totals"
+      );
+    }
+
+    totals[field] =
+      String(next / 100n) +
+      "." +
+      String(next % 100n).padStart(2, "0");
   }
 
-  const totalExpense =
-    String(next / 100n) +
-    "." +
-    String(next % 100n).padStart(2, "0");
-
   await user.update(
-    { totalExpense },
+    totals,
     { transaction }
   );
 }
@@ -67,7 +89,11 @@ async function changeTotal(user, added, removed, transaction) {
 async function withAccount(userId, work) {
   return db.transaction(async transaction => {
     const user = await User.findByPk(userId, {
-      attributes: ["id", "totalExpense"],
+      attributes: [
+  "id",
+  "totalExpense",
+  "totalIncome"
+],
       transaction,
       lock: transaction.LOCK.UPDATE
     });
@@ -136,7 +162,20 @@ async function listExpenses(req, res) {
         )
       };
     }
-
+    const summary = await User.findByPk(
+  req.user.id,
+  {
+    attributes: [
+      ["totalIncome", "income"],
+      ["totalExpense", "expense"],
+      [
+        literal("totalIncome - totalExpense"),
+        "balance"
+      ]
+    ],
+    raw: true
+  }
+);
     const day = fn(
       "DATE",
       fn(
@@ -147,7 +186,7 @@ async function listExpenses(req, res) {
       )
     );
 
-    const income = "category IN ('Salary', 'Income')";
+    const income = "type = 'income'";
 
     const days = await Expense.findAll({
       where,
@@ -171,15 +210,23 @@ async function listExpenses(req, res) {
       raw: true
     });
 
-    return res.status(200).json({
-      categories,
-      days: days.map(row => ({
-        day: row.day,
-        count: Number(row.count),
-        income: Math.round(Number(row.income) * 100),
-        expense: Math.round(Number(row.expense) * 100)
-      }))
-    });
+   return res.status(200).json({
+  categories,
+  summary,
+
+  days: days.map(row => ({
+    day: row.day,
+    count: Number(row.count),
+
+    income: Math.round(
+      Number(row.income) * 100
+    ),
+
+    expense: Math.round(
+      Number(row.expense) * 100
+    )
+  }))
+});
   }
 
   if (view === "history" && category) {
@@ -301,11 +348,11 @@ async function addExpense(req, res) {
       );
 
       await changeTotal(
-        user,
-        row.amount,
-        0,
-        transaction
-      );
+  user,
+  row,
+  null,
+  transaction
+);
 
       return publicExpense(row);
     }
@@ -357,12 +404,12 @@ async function updateExpense(req, res) {
         return null;
       }
 
-      await changeTotal(
-        user,
-        value.amount,
-        row.amount,
-        transaction
-      );
+     await changeTotal(
+  user,
+  value,
+  row,
+  transaction
+);
 
       await row.update(value, {
         transaction
@@ -406,11 +453,11 @@ async function deleteExpense(req, res) {
       }
 
       await changeTotal(
-        user,
-        0,
-        row.amount,
-        transaction
-      );
+  user,
+  null,
+  row,
+  transaction
+);
 
       const count = await Expense.destroy({
         where: {

@@ -1,23 +1,46 @@
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState
+} from "react";
+
 import { Plane } from "lucide-react";
 
-import Landing, { ThemeButton } from "./Landing.jsx";
+import Landing, {
+  ThemeButton
+} from "./Landing.jsx";
+
 import Login from "./Login.jsx";
+
 import ResetPassword from "./ResetPassword.jsx";
-import Signup from "./Signup.jsx";
+
+import Signup from "./SignUp.jsx";
+
 import Expenses from "./Expenses.jsx";
-import { PageSizeProvider } from "./Pagination.jsx";
-import { LeaderboardPage } from "./Leaderboard.jsx";
-import { api, getToken } from "./api.js";
+
+import {
+  PageSizeProvider
+} from "./Pagination.jsx";
+
+import {
+  LeaderboardPage
+} from "./Leaderboard.jsx";
+
+import {
+  api,
+  getToken
+} from "./api.js";
 
 import "./site.css";
 
 const path =
-  window.location.pathname.replace(/\/+$/, "") || "/";
+  window.location.pathname.replace(/\/+$/, "") ||
+  "/";
 
 const params = new URLSearchParams(
   window.location.search
 );
+
+const board = path === "/leaderboard";
 
 const isReset =
   path === "/reset-password" ||
@@ -25,48 +48,77 @@ const isReset =
     path === "/login" &&
     (
       params.has("reset") ||
-      /^#[a-f0-9]{64}$/.test(location.hash)
+      /^#[a-f0-9]{64}$/i.test(
+        window.location.hash
+      )
     )
   );
-
-const board = path === "/leaderboard";
-
-const nextBoard =
-  params.get("next") === "leaderboard";
 
 const titles = {
   "/": "Expense tracker",
   "/signup": "Sign up",
   "/login": "Log in",
-  "/dashboard": "Daily expenses",
-  "/leaderboard": "Leaderboard"
+  "/dashboard": "Dashboard",
+  "/transactions": "Transactions",
+  "/leaderboard": "Leaderboard",
+  "/reset-password": "Reset password"
 };
 
-const title = isReset
-  ? "Reset password"
-  : titles[path] || "Home";
+const next = params.get("next");
 
-document.title = title + " | PocketFlow";
+const target = [
+  "leaderboard",
+  "transactions"
+].includes(next)
+  ? next
+  : "dashboard";
 
-const saved = localStorage.getItem("pf-theme");
+const suffix =
+  target === "dashboard"
+    ? ""
+    : "?next=" + target;
+
+document.title =
+  (
+    isReset
+      ? "Reset password"
+      : titles[path] || "Home"
+  ) + " | PocketFlow";
+
+let dark = window.matchMedia(
+  "(prefers-color-scheme: dark)"
+).matches;
+
+try {
+  const saved = localStorage.getItem(
+    "pf-theme"
+  );
+
+  if (saved) {
+    dark = saved === "dark";
+  }
+} catch {}
 
 document.documentElement.toggleAttribute(
   "data-night",
-  saved
-    ? saved === "dark"
-    : matchMedia("(prefers-color-scheme: dark)").matches
+  dark
 );
 
 function exit() {
-  location.replace(
-    board
-      ? "/login?next=leaderboard"
-      : "/login"
+  const redirect =
+    board || path === "/transactions"
+      ? "?next=" + path.slice(1)
+      : "";
+
+  window.location.replace(
+    "/login" + redirect
   );
 }
 
 export default function App() {
-  let page = <Landing logo={<Brand />} />;
+  let page = (
+    <Landing logo={<Brand />} />
+  );
 
   if (
     isReset ||
@@ -74,10 +126,13 @@ export default function App() {
     path === "/login"
   ) {
     page = (
-      <AuthPage signup={path === "/signup"} />
+      <AuthPage
+        signup={path === "/signup"}
+      />
     );
   } else if (
     path === "/dashboard" ||
+    path === "/transactions" ||
     board
   ) {
     page = <ProtectedPage />;
@@ -86,6 +141,7 @@ export default function App() {
   return (
     <>
       <style>{styles}</style>
+
       {page}
     </>
   );
@@ -112,7 +168,7 @@ function ProtectedPage() {
         event.persisted ||
         token !== getToken()
       ) {
-        location.reload();
+        window.location.reload();
       }
     }
 
@@ -123,30 +179,34 @@ function ProtectedPage() {
           { signal }
         );
 
-        if (signal.aborted) {
+        if (signal.aborted) return;
+
+        if (getToken() !== token) {
+          window.location.reload();
+
           return;
         }
 
-        if (getToken() !== token) {
-          return location.reload();
-        }
-
         if (!data?.user?.id) {
-          throw new Error("Invalid profile.");
+          throw new Error(
+            "Invalid user profile."
+          );
         }
 
         if (
           board &&
-          !data.user.isPremium
+          ![true, 1].includes(data.user.isPremium)
         ) {
-          return location.replace("/dashboard");
+          window.location.replace(
+            "/dashboard"
+          );
+
+          return;
         }
 
         setUser(data.user);
       } catch (err) {
-        if (signal.aborted) {
-          return;
-        }
+        if (signal.aborted) return;
 
         if (err.status === 401) {
           return exit();
@@ -195,7 +255,10 @@ function ProtectedPage() {
             </p>
 
             <button
-              onClick={() => location.reload()}
+              type="button"
+              onClick={() =>
+                window.location.reload()
+              }
             >
               Try again
             </button>
@@ -228,6 +291,7 @@ function ProtectedPage() {
         logo={
           <>
             <Brand />
+
             <ThemeButton />
           </>
         }
@@ -238,10 +302,6 @@ function ProtectedPage() {
 }
 
 function AuthPage({ signup }) {
-  const suffix = nextBoard
-    ? "?next=leaderboard"
-    : "";
-
   return (
     <main className="gate">
       <header className="gate-top">
@@ -270,19 +330,21 @@ function AuthPage({ signup }) {
         ) : signup ? (
           <Signup
             onLogin={() =>
-              location.assign("/login" + suffix)
+              window.location.assign(
+                "/login" + suffix
+              )
             }
           />
         ) : (
           <Login
             onSignup={() =>
-              location.assign("/signup" + suffix)
+              window.location.assign(
+                "/signup" + suffix
+              )
             }
             onLogin={() =>
-              location.replace(
-                nextBoard
-                  ? "/leaderboard"
-                  : "/dashboard"
+              window.location.replace(
+                "/" + target
               )
             }
           />
@@ -295,7 +357,10 @@ function AuthPage({ signup }) {
       >
         <h2>
           Small steps.
-          <em>Bigger horizons.</em>
+
+          <em>
+            Bigger horizons.
+          </em>
         </h2>
 
         <div
@@ -307,7 +372,9 @@ function AuthPage({ signup }) {
 
         <div
           className="goal"
-          style={{ "--progress": "80%" }}
+          style={{
+            "--progress": "80%"
+          }}
         >
           <Plane aria-hidden="true" />
 
@@ -319,7 +386,9 @@ function AuthPage({ signup }) {
             </small>
           </div>
 
-          <strong>80%</strong>
+          <strong>
+            80%
+          </strong>
         </div>
       </aside>
     </main>
@@ -404,15 +473,18 @@ function Landscape() {
         />
       </defs>
 
-      {Array.from({ length: 48 }, (_, i) => (
-        <circle
-          key={i}
-          cx={(i * 137) % 600}
-          cy={(i * i * 31) % 320}
-          r={i % 5 ? 1 : 1.7}
-          fill="#ffffff99"
-        />
-      ))}
+      {Array.from(
+        { length: 48 },
+        (_, i) => (
+          <circle
+            key={i}
+            cx={(i * 137) % 600}
+            cy={(i * i * 31) % 320}
+            r={i % 5 ? 1 : 1.7}
+            fill="#ffffff99"
+          />
+        )
+      )}
 
       <path
         fill="none"
@@ -447,16 +519,19 @@ function Landscape() {
         d="M0 488H600V680H0Z"
       />
 
-      {Array.from({ length: 22 }, (_, i) => (
-        <ellipse
-          key={i}
-          cx={365 + 28 * Math.sin(i * 3.5)}
-          cy={492 + i * 5}
-          rx={55 - i * 2}
-          ry="1.4"
-          fill="#fff2caad"
-        />
-      ))}
+      {Array.from(
+        { length: 22 },
+        (_, i) => (
+          <ellipse
+            key={i}
+            cx={365 + 28 * Math.sin(i * 3.5)}
+            cy={492 + i * 5}
+            rx={55 - i * 2}
+            ry="1.4"
+            fill="#fff2caad"
+          />
+        )
+      )}
 
       <path
         fill="#554694"
@@ -478,18 +553,21 @@ function Landscape() {
           d="M0 545Q300 763 600 545V800H0Z"
         />
 
-        {Array.from({ length: 51 }, (_, i) => (
-          <use
-            key={i}
-            href="#pine"
-            x={i * 12}
-            y={
-              609 -
-              ((i - 25) ** 2) / 5 +
-              (i * 37) % 31
-            }
-          />
-        ))}
+        {Array.from(
+          { length: 51 },
+          (_, i) => (
+            <use
+              key={i}
+              href="#pine"
+              x={i * 12}
+              y={
+                609 -
+                ((i - 25) ** 2) / 5 +
+                (i * 37) % 31
+              }
+            />
+          )
+        )}
       </g>
     </svg>
   );
@@ -514,10 +592,14 @@ const styles = `
 
   .gate {
     display: grid;
+
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto 1fr;
+
     gap: 20px;
+
     padding: 20px;
+
     min-height: 100svh;
   }
 
@@ -531,6 +613,7 @@ const styles = `
     display: flex;
     align-items: center;
     justify-content: space-between;
+
     padding-top: 8px;
   }
 
@@ -548,18 +631,22 @@ const styles = `
 
   .gate .panel {
     background: var(--px-card);
+
     border: 1px solid var(--px-line);
+
     padding: clamp(24px, 3vw, 38px);
+
     border-radius: 24px;
   }
 
   .gate .panel h1 {
     font-size: clamp(28px, 2.65vw, 36px);
-    letter-spacing: -.045em;
+    letter-spacing: -0.045em;
   }
 
   .gate .control:focus-within {
     border-color: var(--px-violet);
+
     box-shadow: 0 0 0 4px #906cff26;
   }
 
@@ -583,7 +670,7 @@ const styles = `
   }
 
   .gate .primary:disabled {
-    opacity: .75;
+    opacity: 0.75;
     cursor: wait;
   }
 
@@ -609,8 +696,10 @@ const styles = `
 
   .gate .horizon::before {
     content: "";
+
     position: absolute;
     inset: 0;
+
     background:
       linear-gradient(
         #ffffff12 1px,
@@ -621,7 +710,9 @@ const styles = `
         #ffffff12 1px,
         transparent 1px
       );
+
     background-size: 58px 58px;
+
     mask-image: linear-gradient(
       black,
       transparent 47%
@@ -630,7 +721,7 @@ const styles = `
 
   @media (prefers-reduced-motion: no-preference) {
     .gate .goal {
-      transition: transform .25s;
+      transition: transform 0.25s ease;
     }
 
     .gate .goal:hover {
@@ -642,7 +733,7 @@ const styles = `
     }
 
     .gate .wait {
-      animation: pf-turn .9s linear infinite;
+      animation: pf-turn 0.9s linear infinite;
     }
 
     @keyframes pf-turn {

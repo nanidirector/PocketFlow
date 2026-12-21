@@ -1,13 +1,31 @@
+const groups = {
+  expense: [
+    "Food",
+    "Petrol",
+    "Travel",
+    "Shopping",
+    "Bills",
+    "Health",
+    "Entertainment",
+    "Other"
+  ],
+
+  income: [
+    "Salary",
+    "Freelance",
+    "Business",
+    "Interest",
+    "Bonus",
+    "Gift",
+    "Refund",
+    "Investment",
+    "Income"
+  ]
+};
+
 const categories = [
-  "Food",
-  "Petrol",
-  "Travel",
-  "Shopping",
-  "Bills",
-  "Health",
-  "Entertainment",
-  "Salary",
-  "Other"
+  ...groups.expense,
+  ...groups.income
 ];
 
 function readExpense(body) {
@@ -16,7 +34,7 @@ function readExpense(body) {
     typeof body?.amount !== "number"
   ) {
     return {
-      error: "Enter the amount you spent."
+      error: "Enter a transaction amount."
     };
   }
 
@@ -28,6 +46,14 @@ function readExpense(body) {
   ) {
     return {
       error: "Enter a valid positive amount."
+    };
+  }
+
+  if (
+    !["expense", "income"].includes(body.type)
+  ) {
+    return {
+      error: "Invalid transaction type."
     };
   }
 
@@ -45,13 +71,16 @@ function readExpense(body) {
     };
   }
 
-  if (!categories.includes(body.category)) {
+  if (
+    !groups[body.type].includes(body.category)
+  ) {
     return {
-      error: "Choose a valid category."
+      error: "Invalid category for this transaction type."
     };
   }
 
-  const [whole, fraction = ""] = amount.split(".");
+  const [whole, fraction = ""] =
+    amount.split(".");
 
   const decimal =
     String(Number(whole)) +
@@ -59,6 +88,7 @@ function readExpense(body) {
     fraction.padEnd(2, "0");
 
   const value = {
+    type: body.type,
     amount: decimal,
     description,
     category: body.category
@@ -85,12 +115,11 @@ function readExpense(body) {
     value.note = note;
   }
 
-  return {
-    value
-  };
+  return { value };
 }
 
 module.exports = {
   readExpense,
-  categories
+  categories,
+  groups
 };

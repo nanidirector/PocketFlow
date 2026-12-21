@@ -29,6 +29,11 @@ const User = db.define(
       defaultValue: false,
     },
 
+    totalIncome: {
+  type: DataTypes.DECIMAL(22, 2),
+  allowNull: false,
+  defaultValue: "0.00"
+},
     totalExpense: {
       type: DataTypes.DECIMAL(22, 2),
       allowNull: false,

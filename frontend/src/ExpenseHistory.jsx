@@ -1,23 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState
+} from "react";
 
 import {
+  Briefcase,
   Bus,
   ChevronDown,
   Clapperboard,
   Fuel,
+  Gift,
   HeartPulse,
   Landmark,
   ListFilter,
+  Percent,
   ReceiptText,
+  RotateCcw,
   ShoppingBag,
+  Store,
   Trash2,
+  TrendingUp,
+  Trophy,
   Utensils,
-  Wallet,
+  Wallet
 } from "lucide-react";
-
-// =========================================
-// CATEGORY ICONS
-// =========================================
 
 const icons = {
   Food: Utensils,
@@ -28,71 +35,71 @@ const icons = {
   Health: HeartPulse,
   Entertainment: Clapperboard,
   Salary: Landmark,
-  Other: Wallet,
+  Freelance: Briefcase,
+  Business: Store,
+  Interest: Percent,
+  Bonus: Trophy,
+  Gift,
+  Refund: RotateCcw,
+  Investment: TrendingUp,
+  Income: Wallet,
+  Other: Wallet
 };
 
-// =========================================
-// GROUP EXPENSES BY DATE
-// =========================================
+const dateFormat = new Intl.DateTimeFormat(
+  "en-IN",
+  {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  }
+);
 
 function groupByDay(rows, today) {
-  const yesterday = new Date(today);
+  const currentDay = dateFormat.format(today);
 
-  yesterday.setDate(today.getDate() - 1);
+  const yesterday = dateFormat.format(
+    today.getTime() - 86400000
+  );
 
   const groups = new Map();
 
   for (const row of rows) {
-    const date = new Date(row.createdAt);
+    const date = dateFormat.format(
+      new Date(row.createdAt)
+    );
 
-    let label = date.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    const label =
+      date === currentDay
+        ? "Today"
+        : date === yesterday
+          ? "Yesterday"
+          : date;
 
-    // Check today's expenses
-    if (
-      date.toDateString() === today.toDateString()
-    ) {
-      label = "Today";
-    }
-
-    // Check yesterday's expenses
-    if (
-      date.toDateString() === yesterday.toDateString()
-    ) {
-      label = "Yesterday";
-    }
-
-    // Create a new group if required
     if (!groups.has(label)) {
       groups.set(label, []);
     }
 
-    // Add expense to its date group
     groups.get(label).push(row);
   }
 
-  return [...groups];
+  return Array.from(groups);
 }
-
-// =========================================
-// DELETE CONFIRMATION COMPONENT
-// =========================================
 
 function ConfirmDelete({
   row,
-  onCancel,
-  onDelete,
-  busy,
   money,
+  busy,
+  onDelete,
+  onCancel
 }) {
   const dialog = useRef(null);
 
+  const pending = useRef(false);
+
   const [error, setError] = useState("");
 
-  // Open confirmation dialog
   useEffect(() => {
     const node = dialog.current;
 
@@ -101,9 +108,10 @@ function ConfirmDelete({
     return () => node.close();
   }, []);
 
-  // Handle expense deletion
   async function confirm() {
-    if (busy) return;
+    if (busy || pending.current) return;
+
+    pending.current = true;
 
     setError("");
 
@@ -113,8 +121,11 @@ function ConfirmDelete({
       onCancel();
     } catch (err) {
       setError(
-        err.message || "Unable to delete expense."
+        err.message ||
+          "Could not delete this transaction."
       );
+    } finally {
+      pending.current = false;
     }
   }
 
@@ -124,24 +135,28 @@ function ConfirmDelete({
       className="pf-dialog"
       aria-labelledby="delete-title"
       aria-describedby="delete-text"
-      onCancel={(event) => {
+      onCancel={event => {
         event.preventDefault();
 
-        if (!busy) {
+        if (!busy && !pending.current) {
           onCancel();
         }
       }}
     >
       <h2 id="delete-title">
-        Delete expense?
+        Delete transaction?
       </h2>
 
       <p id="delete-text">
         Remove{" "}
-        <strong>{row.description}</strong>
+        <strong>
+          {row.description}
+        </strong>
         {" "}for{" "}
-        <strong>{money(row.amount)}</strong>?
-        {" "}This cannot be undone.
+        <strong>
+          {money(row.amount)}
+        </strong>
+        ? This cannot be undone.
       </p>
 
       {error && (
@@ -167,52 +182,39 @@ function ConfirmDelete({
           onClick={confirm}
           disabled={busy}
         >
-          {busy ? "Deleting..." : "Delete"}
+          {busy ? "Deleting…" : "Delete"}
         </button>
       </div>
     </dialog>
   );
 }
 
-// =========================================
-// MAIN EXPENSE HISTORY COMPONENT
-// =========================================
-
 export default function ExpenseHistory({
-  expenses,
-  categories,
-  filter,
+  expenses = [],
+  categories = [],
+  filter = "",
   setFilter,
   onDelete,
-  busy,
+  busy = false,
   money,
-  today,
+  today = new Date()
 }) {
   const [selected, setSelected] = useState(null);
 
-  // Filter expenses by selected category
-  const visible = filter
-    ? expenses.filter(
-        (row) => row.category === filter
-      )
-    : expenses;
-
-  // Group filtered expenses by date
-  const groups = groupByDay(visible, today);
+  const groups = groupByDay(
+    expenses,
+    today
+  );
 
   return (
     <section
       className="pf-card pf-history"
       aria-labelledby="history-title"
     >
-      {/* Expense history heading */}
-
       <div className="pf-history-head">
         <h2 id="history-title">
-          Expense history
+          Transaction history
         </h2>
-
-        {/* Category filter */}
 
         <div className="pf-select pf-filter">
           <ListFilter
@@ -223,15 +225,16 @@ export default function ExpenseHistory({
           <select
             aria-label="Filter by category"
             value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-            }}
+            disabled={busy}
+            onChange={event =>
+              setFilter(event.target.value)
+            }
           >
             <option value="">
               All categories
             </option>
 
-            {categories.map((name) => (
+            {categories.map(name => (
               <option
                 key={name}
                 value={name}
@@ -248,9 +251,7 @@ export default function ExpenseHistory({
         </div>
       </div>
 
-      {/* Empty expense state */}
-
-      {visible.length === 0 && (
+      {groups.length === 0 && (
         <div className="pf-empty">
           <ReceiptText
             size={30}
@@ -259,8 +260,8 @@ export default function ExpenseHistory({
 
           <strong>
             {filter
-              ? `No expenses in ${filter}`
-              : "No expenses yet"}
+              ? `No transactions in ${filter}`
+              : "No transactions yet"}
           </strong>
 
           {filter ? (
@@ -272,13 +273,12 @@ export default function ExpenseHistory({
             </button>
           ) : (
             <p>
-              Add your first expense to see it here.
+              Add your first income or expense
+              to see it here.
             </p>
           )}
         </div>
       )}
-
-      {/* Display expenses grouped by date */}
 
       {groups.map(([day, rows]) => (
         <div
@@ -288,15 +288,21 @@ export default function ExpenseHistory({
           <h3>{day}</h3>
 
           <ul>
-            {rows.map((row) => {
+            {rows.map(row => {
               const Icon =
                 icons[row.category] || Wallet;
 
+              const income =
+                row.type === "income";
+
+              const type = income
+                ? "income"
+                : "expense";
+
+              const amount = money(row.amount);
+
               return (
                 <li key={row.id}>
-
-                  {/* Category icon */}
-
                   <span
                     className="pf-icon"
                     data-category={row.category}
@@ -307,43 +313,39 @@ export default function ExpenseHistory({
                     />
                   </span>
 
-                  {/* Expense description */}
-
                   <div className="pf-details">
-  <div>
-    <strong>
-      {row.description}
-    </strong>
+                    <div>
+                      <strong>
+                        {row.description}
+                      </strong>
 
-    {row.note && (
-      <p className="pf-row-note">
-        {row.note}
-      </p>
-    )}
-  </div>
+                      {row.note && (
+                        <p className="pf-row-note">
+                          {row.note}
+                        </p>
+                      )}
+                    </div>
 
-  <small>
-    {row.category}
-  </small>
-</div>
+                    <small>
+                      {row.category}
+                    </small>
+                  </div>
 
-                  {/* Expense amount */}
-
-                  <strong className="pf-value">
-                    {money(row.amount)}
+                  <strong
+                    className={`pf-value tx-${type}`}
+                    aria-label={`${type} ${amount}`}
+                  >
+                    {income ? "+" : "−"}
+                    {amount}
                   </strong>
-
-                  {/* Delete button */}
 
                   <button
                     type="button"
                     className="pf-trash"
-                    aria-label={
-                      "Delete " + row.description
-                    }
-                    title="Delete expense"
-                    onClick={() => setSelected(row)}
+                    aria-label={`Delete ${row.description}`}
+                    title="Delete transaction"
                     disabled={busy}
+                    onClick={() => setSelected(row)}
                   >
                     <Trash2
                       size={17}
@@ -356,8 +358,6 @@ export default function ExpenseHistory({
           </ul>
         </div>
       ))}
-
-      {/* Delete confirmation popup */}
 
       {selected && (
         <ConfirmDelete

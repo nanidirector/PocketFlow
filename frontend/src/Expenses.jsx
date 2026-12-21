@@ -2,33 +2,36 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
+  useState
 } from "react";
 
 import {
-  CalendarDays,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowLeft,
   Sparkles,
   LogOut,
   Plus,
   Wallet,
+  LoaderCircle
 } from "lucide-react";
 
 import {
   api,
   getToken,
-  clearToken,
+  clearToken
 } from "./api.js";
 
 import Reports from "./Reports.jsx";
 
 import Pagination, {
-  useExpensePage,
+  useExpensePage
 } from "./Pagination.jsx";
 
 import ExpenseHistory from "./ExpenseHistory.jsx";
 
 import PremiumButton, {
-  clearCheckout,
+  clearCheckout
 } from "./PremiumButton.jsx";
 
 import "./expenses.css";
@@ -36,6 +39,8 @@ import "./expenses.css";
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
 });
 
 const calendar = new Intl.DateTimeFormat("en-IN", {
@@ -43,77 +48,69 @@ const calendar = new Intl.DateTimeFormat("en-IN", {
   weekday: "long",
   day: "numeric",
   month: "long",
-  year: "numeric",
+  year: "numeric"
 });
 
 function money(amount) {
   return currency.format(Number(amount));
 }
 
-function Summary({ days, today }) {
-  const key = today.toLocaleDateString(
-    "sv-SE",
+const entering =
+  window.location.pathname.replace(/\/+$/, "") ===
+  "/transactions";
+
+function Summary({ summary }) {
+  const cards = [
     {
-      timeZone: "Asia/Kolkata",
+      key: "balance",
+      title: "Net balance",
+      icon: Wallet
+    },
+    {
+      key: "income",
+      title: "Total income",
+      icon: ArrowDownLeft
+    },
+    {
+      key: "expense",
+      title: "Total expenses",
+      icon: ArrowUpRight
     }
-  );
-
-  const day = days.filter(
-    (r) => r.day === key
-  );
-
-  const month = days.filter(
-    (r) =>
-      r.day.startsWith(key.slice(0, 7))
-  );
+  ];
 
   return (
     <section
-      className="pf-summary"
-      aria-label="Spending totals"
+      className="tx-cards"
+      aria-label="Financial overview"
     >
-      {[
-        ["Spent today", day],
-        ["This month", month],
-      ].map(([label, rows]) => {
-        const count = rows.reduce(
-          (a, r) => a + r.count,
-          0
-        );
+      {cards.map(({ key, title, icon: Icon }) => (
+        <article
+          key={key}
+          className={`tx-${key}`}
+        >
+          <span>
+            <Icon size={20} />
+            {title}
+          </span>
 
-        const sum = rows.reduce(
-          (a, r) => a + r.expense,
-          0
-        );
-
-        return (
-          <div key={label}>
-            <p>{label}</p>
-
-            <strong>
-              {money(sum / 100)}
-            </strong>
-
-            <span>
-              {count}{" "}
-              {count === 1
-                ? "expense"
-                : "expenses"}
-            </span>
-          </div>
-        );
-      })}
+          <strong>
+            {money(summary[key])}
+          </strong>
+        </article>
+      ))}
     </section>
   );
 }
 
-function ExpenseForm({
+function TransactionForm({
   categories,
-  onSave,
+  request,
   busy,
   saving,
-  request,
+  onSave
 }) {
+  const [type, setType] = useState("expense");
+
   const [amount, setAmount] = useState("");
 
   const [description, setDescription] =
@@ -125,23 +122,28 @@ function ExpenseForm({
 
   const [error, setError] = useState("");
 
+  const [attempt, setAttempt] = useState(0);
+
+  const submitting = useRef(false);
+
   const amountInput = useRef(null);
 
   const text = description.trim();
 
+  const income = type === "income";
+
   const current =
-    result?.text === text
+    result?.type === type &&
+    result.text === text
       ? result
       : null;
 
-  const category = current?.category || "";
+  const category = current?.category;
 
-  const pending = Boolean(
-    text && !current
-  );
+  const detecting = Boolean(text && !current);
 
   useEffect(() => {
-    if (!text || current) return;
+    if (!text) return;
 
     const controller = new AbortController();
 
@@ -157,55 +159,77 @@ function ExpenseForm({
             body: {
               mode: "category",
               text,
+              type
             },
 
-            signal,
+            signal
           }
         );
 
         if (signal.aborted) return;
 
         if (
-          !categories.includes(data?.category)
+          !data?.category ||
+          !categories.includes(data.category)
         ) {
           throw new Error(
-            "The AI returned an unknown category."
+            "The AI returned an invalid category."
           );
         }
 
         setResult({
+          type,
           text,
-          category: data.category,
+          category: data.category
         });
       } catch (err) {
-        if (!signal.aborted) {
-          setResult({
-            text,
+        if (signal.aborted) return;
 
-            error:
-              err.message ||
-              "Could not detect the category.",
-          });
-        }
+        setResult({
+          type,
+          text,
+          error:
+            err.message ||
+            "Unable to detect the category."
+        });
       }
-    }, 650);
+    }, 600);
 
     return () => {
       clearTimeout(timer);
-
       controller.abort();
     };
   }, [
     text,
-    current,
-    categories,
+    type,
     request,
+    categories,
+    attempt
   ]);
+
+  function changeType(value) {
+    if (busy || value === type) return;
+
+    setType(value);
+    setResult(null);
+    setError("");
+  }
+
+  function retryCategory() {
+    setResult(null);
+
+    setAttempt(previous => previous + 1);
+  }
 
   async function submit(event) {
     event.preventDefault();
 
-    if (busy || !text || !category) {
+    if (
+      busy ||
+      submitting.current ||
+      !category ||
+      !text
+    ) {
       return;
     }
 
@@ -213,180 +237,229 @@ function ExpenseForm({
       !/^\d{1,9}(\.\d{1,2})?$/.test(amount) ||
       Number(amount) <= 0
     ) {
-      return setError(
-        "Enter a positive amount with up to two decimal places."
+      setError(
+        "Enter a valid positive amount with up to two decimal places."
       );
+
+      return;
     }
+
+    submitting.current = true;
+
+    setError("");
 
     try {
       await onSave({
-  amount,
-  description: text,
-  category,
-  note: note.trim() || null
-});
-
-setNote("");
+        type,
+        amount,
+        description: text,
+        category,
+        note: note.trim() || null
+      });
 
       setAmount("");
-
       setDescription("");
-
+      setNote("");
       setResult(null);
-
       setError("");
 
-      amountInput.current?.focus();
+      window.requestAnimationFrame(() => {
+        amountInput.current?.focus();
+      });
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.message ||
+          "Unable to save the transaction."
+      );
+    } finally {
+      submitting.current = false;
     }
   }
 
   return (
     <form
-      className="pf-card pf-form"
+      className="pf-card tx-form"
+      data-type={type}
       onSubmit={submit}
       onInput={() => setError("")}
     >
-      <h2>
-        <Wallet size={21} />
+      <div className="tx-line">
+        <div className="tx-form-heading">
+          <h2>New transaction</h2>
 
-        New expense
-      </h2>
+          <p>
+            {income
+              ? "Record money you have received."
+              : "Record money you have spent."}
+          </p>
+        </div>
 
-      <label htmlFor="amount">
-        Amount
-      </label>
-
-      <div className="pf-field pf-amount">
-        <span>₹</span>
-
-        <input
-          ref={amountInput}
-          id="amount"
-          name="amount"
-          type="number"
-          required
-          min="0.01"
-          step="0.01"
-          max="999999999.99"
-          inputMode="decimal"
-          placeholder="0.00"
-          readOnly={busy}
-          value={amount}
-          onChange={(e) =>
-            setAmount(e.target.value)
-          }
-        />
-
-        <small>INR</small>
-      </div>
-
-      <label htmlFor="description">
-        Description
-      </label>
-
-      <div className="pf-field">
-        <input
-          id="description"
-          name="description"
-          required
-          maxLength={160}
-          placeholder="Lunch at Domino’s"
-          readOnly={busy}
-          value={description}
-          onChange={(e) => {
-            setDescription(e.target.value);
-
-            if (
-              e.target.value.trim() !== text
-            ) {
-              setResult(null);
-            }
-          }}
-        />
-      </div>
-
-      <label htmlFor="category">
-        AI category
-      </label>
-
-      <output
-        id="category"
-        className="pf-field pf-auto-category"
-        aria-live="polite"
-      >
-        <Sparkles
-          size={17}
-          aria-hidden="true"
-        />
-
-        {category ||
-          (pending
-            ? "Detecting…"
-            : current?.error
-              ? "Unavailable"
-              : "Automatic")}
-      </output>
-      <label
-  className="pf-note-field"
-  htmlFor="note"
->
-  Note (optional)
-
-  <span className="pf-field">
-    <input
-      id="note"
-      name="note"
-      type="text"
-      maxLength={255}
-      placeholder="Shared with friends"
-      value={note}
-      readOnly={busy}
-      onChange={event =>
-        setNote(event.target.value)
-      }
-    />
-  </span>
-</label>
-      <button
-        className="pf-add"
-        type="submit"
-        disabled={busy || !category}
-      >
-        <Plus size={19} />
-
-        {saving
-          ? "Saving…"
-          : "Add expense"}
-      </button>
-
-      {current?.error ? (
-        <p
-          className="pf-error"
-          role="alert"
+        <div
+          className="tx-switch"
+          role="group"
+          aria-label="Transaction type"
         >
-          {current.error}{" "}
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={type === "expense"}
+            onClick={() => changeType("expense")}
+          >
+            <ArrowUpRight size={17} />
+            Expense
+          </button>
 
           <button
             type="button"
-            className="pf-ai-retry"
-            onClick={() => setResult(null)}
+            disabled={busy}
+            aria-pressed={type === "income"}
+            onClick={() => changeType("income")}
           >
-            Try again
+            <ArrowDownLeft size={17} />
+            Income
           </button>
-        </p>
-      ) : error ? (
+        </div>
+      </div>
+
+      <div className="tx-fields">
+        <label>
+          Amount (₹)
+
+          <input
+            ref={amountInput}
+            type="number"
+            name="amount"
+            inputMode="decimal"
+            min="0.01"
+            max="999999999.99"
+            step="0.01"
+            placeholder="0.00"
+            required
+            value={amount}
+            disabled={busy}
+            onChange={event =>
+              setAmount(event.target.value)
+            }
+          />
+        </label>
+
+        <label>
+          Description
+
+          <input
+            type="text"
+            name="description"
+            maxLength={160}
+            required
+            autoComplete="off"
+            value={description}
+            disabled={busy}
+            placeholder={
+              income
+                ? "Monthly salary or freelance payment"
+                : "Dinner at Swiggy"
+            }
+            onChange={event => {
+              const value = event.target.value;
+
+              if (value.trim() !== text) {
+                setResult(null);
+              }
+
+              setDescription(value);
+            }}
+          />
+        </label>
+
+        <label>
+          Note (optional)
+
+          <input
+            type="text"
+            name="note"
+            maxLength={255}
+            value={note}
+            disabled={busy}
+            placeholder="Add extra details"
+            onChange={event =>
+              setNote(event.target.value)
+            }
+          />
+        </label>
+
+        <button
+          className="tx-button"
+          type="submit"
+          disabled={
+            busy ||
+            !category ||
+            !text ||
+            !amount
+          }
+        >
+          {saving ? (
+            <LoaderCircle
+              size={18}
+              className="tx-spin"
+            />
+          ) : (
+            <Plus size={18} />
+          )}
+
+          {saving
+            ? "Saving…"
+            : income
+              ? "Add income"
+              : "Add expense"}
+        </button>
+      </div>
+
+      <output
+        className="tx-ai"
+        aria-live="polite"
+      >
+        {detecting ? (
+          <LoaderCircle
+            size={17}
+            className="tx-spin"
+          />
+        ) : (
+          <Sparkles size={17} />
+        )}
+
+        {current?.error ? (
+          <>
+            {current.error}
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={retryCategory}
+            >
+              Retry
+            </button>
+          </>
+        ) : category ? (
+          <>
+            AI category
+
+            <strong className="tx-category">
+              {category}
+            </strong>
+          </>
+        ) : detecting ? (
+          "Detecting category…"
+        ) : (
+          "Gemini automatically categorizes your description."
+        )}
+      </output>
+
+      {error && (
         <p
           className="pf-error"
           role="alert"
         >
           {error}
-        </p>
-      ) : (
-        <p className="pf-ai-note">
-          Gemini uses your description to choose
-          a category.
         </p>
       )}
     </form>
@@ -396,8 +469,10 @@ setNote("");
 export default function Expenses({
   user,
   logo,
-  onExit,
+  onExit
 }) {
+  const [summary, setSummary] = useState(null);
+
   const [days, setDays] = useState([]);
 
   const [revision, setRevision] = useState(0);
@@ -421,7 +496,8 @@ export default function Expenses({
   );
 
   const [isPremium, setPremium] = useState(
-    user.isPremium === true
+    user.isPremium === true ||
+      user.isPremium === 1
   );
 
   const [sessionToken] = useState(getToken);
@@ -430,11 +506,14 @@ export default function Expenses({
 
   const busy = Boolean(action);
 
+  const firstName =
+    user.name.trim().split(/\s+/)[0];
+
   const initials = user.name
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((part) => part[0])
+    .map(part => part[0])
     .join("")
     .toUpperCase();
 
@@ -495,13 +574,11 @@ export default function Expenses({
 
     const { signal } = controller;
 
-    async function loadExpenses() {
+    async function loadTransactions() {
       try {
         const data = await request(
           "/expenses?view=totals",
-          {
-            signal,
-          }
+          { signal }
         );
 
         if (signal.aborted) return;
@@ -511,13 +588,28 @@ export default function Expenses({
           !Array.isArray(data?.categories)
         ) {
           throw new Error(
-            "Could not read the expense list."
+            "Unable to load transaction data."
           );
         }
+
+        if (
+          !data.summary ||
+          data.summary.income == null ||
+          data.summary.expense == null ||
+          data.summary.balance == null
+        ) {
+          throw new Error(
+            "Financial totals are missing. Check your updated expense controller."
+          );
+        }
+
+        setSummary(data.summary);
 
         setDays(data.days);
 
         setCategories(data.categories);
+
+        setError("");
 
         setStatus("ready");
       } catch (err) {
@@ -528,19 +620,22 @@ export default function Expenses({
           return;
         }
 
-        setError(err.message);
+        setError(
+          err.message ||
+            "Unable to load your dashboard."
+        );
 
         setStatus("failed");
       }
     }
 
-    loadExpenses();
+    loadTransactions();
 
     return () => controller.abort();
   }, [
     request,
     revision,
-    isPremium,
+    isPremium
   ]);
 
   useEffect(() => {
@@ -568,9 +663,7 @@ export default function Expenses({
       try {
         const data = await request(
           "/auth/me",
-          {
-            signal,
-          }
+          { signal }
         );
 
         if (
@@ -587,7 +680,8 @@ export default function Expenses({
         }
 
         setPremium(
-          data.user.isPremium === true
+          data.user.isPremium === true ||
+            data.user.isPremium === 1
         );
       } catch {
         return;
@@ -627,7 +721,7 @@ export default function Expenses({
   }, [
     request,
     sessionToken,
-    user.id,
+    user.id
   ]);
 
   useEffect(() => {
@@ -635,13 +729,15 @@ export default function Expenses({
 
     const timer = setTimeout(
       () => setNotice(""),
-      2700
+      3000
     );
 
     return () => clearTimeout(timer);
   }, [notice]);
 
-  async function addExpense(body) {
+  async function addTransaction(body) {
+    if (busy) return;
+
     setAction("save");
 
     setNotice("");
@@ -651,7 +747,7 @@ export default function Expenses({
         "/expenses",
         {
           method: "POST",
-          body,
+          body
         }
       );
 
@@ -663,22 +759,23 @@ export default function Expenses({
 
       history.go(1);
 
-      setRevision((n) => n + 1);
+      setFilter("");
+
+      setRevision(previous => previous + 1);
 
       setToday(new Date());
 
-      setFilter("");
-
       setNotice(
-        money(expense.amount) +
-          " added to your expenses."
+        expense.type === "income"
+          ? `${money(expense.amount)} income added successfully.`
+          : `${money(expense.amount)} expense added successfully.`
       );
     } finally {
       setAction("");
     }
   }
 
-  async function deleteExpense(id) {
+  async function deleteTransaction(id) {
     if (busy) return;
 
     setAction("delete");
@@ -689,22 +786,22 @@ export default function Expenses({
       await request(
         "/expenses/" + encodeURIComponent(id),
         {
-          method: "DELETE",
+          method: "DELETE"
         }
       );
 
-      setRevision((n) => n + 1);
+      setRevision(previous => previous + 1);
 
-      setNotice("Expense deleted.");
+      setNotice("Transaction deleted successfully.");
     } catch (err) {
       if (err.status !== 404) {
         throw err;
       }
 
-      setRevision((n) => n + 1);
+      setRevision(previous => previous + 1);
 
       setNotice(
-        "This expense is no longer available."
+        "This transaction is no longer available."
       );
     } finally {
       setAction("");
@@ -721,13 +818,10 @@ export default function Expenses({
     setAction("logout");
 
     try {
-      await api(
-        "/auth/logout",
-        {
-          method: "POST",
-          body: {},
-        }
-      );
+      await api("/auth/logout", {
+        method: "POST",
+        body: {}
+      });
     } catch {
       return;
     } finally {
@@ -739,6 +833,14 @@ export default function Expenses({
 
       onExit();
     }
+  }
+
+  function retryLoading() {
+    setError("");
+
+    setStatus("loading");
+
+    setRevision(previous => previous + 1);
   }
 
   return (
@@ -763,10 +865,7 @@ export default function Expenses({
             onClick={logout}
             disabled={busy}
           >
-            <LogOut
-              size={16}
-              aria-hidden="true"
-            />
+            <LogOut size={16} />
 
             {action === "logout"
               ? "Logging out…"
@@ -776,38 +875,91 @@ export default function Expenses({
       </header>
 
       <main className="pf-wrap">
-        <div className="pf-heading">
+        {!entering && (
+          <aside className="tx-line tx-promo">
+            <div>
+              <strong>
+                {isPremium
+                  ? "PocketFlow Premium"
+                  : "Upgrade to Premium"}
+              </strong>
+
+              <p>
+                Detailed reports, CSV downloads
+                and the spending leaderboard.
+              </p>
+            </div>
+
+            <PremiumButton
+              key={user.id}
+              userId={user.id}
+              isPremium={isPremium}
+              request={request}
+              onActivated={activatePremium}
+              disabled={busy}
+            />
+          </aside>
+        )}
+
+        <div className="tx-line tx-head">
           <div>
-            <h1>Daily expenses</h1>
+            <h1>
+              {entering ? (
+                "Transactions"
+              ) : (
+                <>
+                  Welcome back,{" "}
+                  <span>{firstName}</span>
+                </>
+              )}
+            </h1>
 
-            <p className="pf-date">
-              <CalendarDays
-                size={16}
-                aria-hidden="true"
-              />
-
-              {calendar.format(today)}
+            <p>
+              {entering
+                ? "Manage your income and expenses in one place."
+                : "All-time overview · " +
+                  calendar.format(today)}
             </p>
           </div>
 
-          <PremiumButton
-            key={user.id}
-            userId={user.id}
-            isPremium={isPremium}
-            request={request}
-            onActivated={activatePremium}
-            disabled={busy}
-          />
+          <a
+            className="tx-button"
+            href={
+              entering
+                ? "/dashboard"
+                : "/transactions"
+            }
+          >
+            {entering ? (
+              <>
+                <ArrowLeft size={18} />
+                Dashboard
+              </>
+            ) : (
+              <>
+                <Plus size={18} />
+                Add transaction
+              </>
+            )}
+          </a>
         </div>
 
         {status === "loading" && (
-          <p role="status">
-            Loading your expenses…
-          </p>
+          <div
+            className="tx-loading"
+            role="status"
+          >
+            <LoaderCircle
+              size={28}
+              className="tx-spin"
+            />
+
+            <p>Loading your transactions…</p>
+          </div>
         )}
 
         {status === "failed" && (
-          <>
+          <div className="pf-card tx-failed">
             <p
               className="pf-error"
               role="alert"
@@ -818,51 +970,44 @@ export default function Expenses({
             <button
               className="pf-retry"
               type="button"
-              onClick={() =>
-                window.location.reload()
-              }
+              onClick={retryLoading}
             >
               Try again
             </button>
-          </>
+          </div>
         )}
 
         {status === "ready" && (
           <>
-            <Summary
-              days={days}
-              today={today}
-            />
-
-            <Reports
-              days={days}
-              request={request}
-              isPremium={isPremium}
-            />
-
-            <div className="pf-grid">
-              <ExpenseForm
+            {entering ? (
+              <TransactionForm
                 request={request}
                 categories={categories}
-                onSave={addExpense}
+                onSave={addTransaction}
                 busy={busy}
                 saving={action === "save"}
               />
+            ) : (
+              <>
+                <Summary summary={summary} />
 
-              <div
-                style={{
-                  minWidth: 0,
-                }}
-              >
+                <Reports
+                  days={days}
+                  request={request}
+                  isPremium={isPremium}
+                />
+              </>
+            )}
+
+            <div className="pf-grid">
+              <div className="tx-history-wrap">
                 {history.data && (
                   <ExpenseHistory
-                    expenses={
-                      history.data.expenses
-                    }
+                    expenses={history.data.expenses}
                     categories={categories}
                     filter={filter}
                     setFilter={setFilter}
-                    onDelete={deleteExpense}
+                    onDelete={deleteTransaction}
                     busy={busy}
                     money={money}
                     today={today}

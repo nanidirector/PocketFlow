@@ -1,0 +1,10 @@
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m5[m[36m:[m} = require("[1;31m@aws-sdk/client-s3[m");
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m9[m[36m:[m} = require("@aws-sdk/[1;31ms3-request-presigner[m");
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m16[m[36m:[mconst [1;31mS3_BUCKET_NAME[m = process.env.[1;31mS3_BUCKET_NAME[m;
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m23[m[36m:[m  if (!AWS_REGION || ![1;31mS3_BUCKET_NAME[m) {
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m63[m[36m:[m    Bucket: [1;31mS3_BUCKET_NAME[m,
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m72[m[36m:[masync function [1;31muploadExpenseReport[m({
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m97[m[36m:[m    Bucket: [1;31mS3_BUCKET_NAME[m,
+[35mbackend/src/services/s3Service.js[m[36m:[m[32m127[m[36m:[m  [1;31muploadExpenseReport[m
+[35mbackend/testS3.js[m[36m:[m[32m5[m[36m:[m} = require("[1;31m@aws-sdk/client-s3[m");
+[35mbackend/testS3.js[m[36m:[m[32m13[m[36m:[m    const bucket = process.env.[1;31mS3_BUCKET_NAME[m;

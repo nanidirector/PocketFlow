@@ -41,9 +41,12 @@ export async function api(
     signal,
   } = {}
 ) {
-  const headers = {
-    Accept: "application/json",
-  };
+ const headers = {
+  Accept:
+    path === "/reports/download"
+      ? "text/csv, application/json"
+      : "application/json",
+};
 
   // Set content type when sending data
   if (body !== undefined) {
@@ -109,6 +112,25 @@ console.log(
   if (response.status === 204) {
     return null;
   }
+  if (
+  response.ok &&
+  path === "/reports/download"
+) {
+  const contentType =
+    response.headers.get("content-type");
+
+  if (
+    !contentType
+      ?.toLowerCase()
+      .startsWith("text/csv")
+  ) {
+    throw new Error(
+      "Invalid report response."
+    );
+  }
+
+  return response.blob();
+}
 
   // Read backend response
   const data = await response

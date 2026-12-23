@@ -297,41 +297,52 @@ function Report({
   }
 
   setSaving(true);
-
   setError("");
 
   try {
-    const data = await request(
+    const file = await request(
       "/reports/download",
       {
         method: "POST",
-
         body:
           start && end
-            ? {
-                start,
-                end
-              }
+            ? { start, end }
             : {}
       }
     );
 
-    const url = new URL(
-      data.downloadUrl
-    );
-
     if (
-      url.protocol !== "https:" ||
-      !url.hostname.endsWith(".amazonaws.com")
+      !(file instanceof Blob) ||
+      file.size === 0
     ) {
       throw new Error(
-        "Invalid S3 download link."
+        "The report is empty."
       );
     }
 
-    window.location.assign(
-      url.href
-    );
+    const fileName =
+      start && end
+        ? `PocketFlow-${start}-to-${end}.csv`
+        : "PocketFlow-All-Transactions.csv";
+
+    const url = URL.createObjectURL(file);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = fileName;
+
+    document.body.appendChild(link);
+
+    try {
+      link.click();
+    } finally {
+      link.remove();
+
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 30000);
+    }
   } catch (err) {
     setError(
       err.message ||

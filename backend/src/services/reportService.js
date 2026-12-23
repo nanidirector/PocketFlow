@@ -1,10 +1,5 @@
 const { Op } = require("sequelize");
-
 const Expense = require("../models/Expense");
-
-const {
-  uploadExpenseReport
-} = require("./s3Service");
 
 const dateFormat = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Kolkata",
@@ -15,9 +10,7 @@ const dateFormat = new Intl.DateTimeFormat("sv-SE", {
 
 function reportError(status, message) {
   const error = new Error(message);
-
   error.status = status;
-
   return error;
 }
 
@@ -44,9 +37,7 @@ function formatAmount(amount) {
   const value = String(amount);
 
   if (!/^\d+(\.\d{1,2})?$/.test(value)) {
-    throw new Error(
-      "Invalid stored transaction amount."
-    );
+    throw new Error("Invalid stored transaction amount.");
   }
 
   const [whole, fraction = ""] = value.split(".");
@@ -67,13 +58,8 @@ function buildCSV(rows) {
   ];
 
   for (const row of rows) {
-    if (
-      row.type !== "income" &&
-      row.type !== "expense"
-    ) {
-      throw new Error(
-        "Invalid stored transaction type."
-      );
+    if (row.type !== "income" && row.type !== "expense") {
+      throw new Error("Invalid stored transaction type.");
     }
 
     const amount = formatAmount(row.amount);
@@ -93,61 +79,28 @@ function buildCSV(rows) {
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
 
-async function generateExpenseReport({
-  user,
-  start,
-  end
-}) {
-  if (
-    !Number.isSafeInteger(user?.id) ||
-    user.id < 1
-  ) {
-    throw reportError(
-      401,
-      "Please log in again."
-    );
+async function generateExpenseReport({ user, start, end }) {
+  if (!Number.isSafeInteger(user?.id) || user.id < 1) {
+    throw reportError(401, "Please log in again.");
   }
 
-  if (
-    user.isPremium !== true &&
-    user.isPremium !== 1
-  ) {
-    throw reportError(
-      401,
-      "Premium membership required."
-    );
+  if (user.isPremium !== true && user.isPremium !== 1) {
+    throw reportError(401, "Premium membership required.");
   }
 
   const where = {
     userId: user.id
   };
 
-  if (
-    start !== undefined ||
-    end !== undefined
-  ) {
-    if (
-      !validDate(start) ||
-      !validDate(end) ||
-      start > end
-    ) {
-      throw reportError(
-        400,
-        "Enter a valid start and end date."
-      );
+  if (start !== undefined || end !== undefined) {
+    if (!validDate(start) || !validDate(end) || start > end) {
+      throw reportError(400, "Enter a valid start and end date.");
     }
 
-    const from = new Date(
-      start + "T00:00:00+05:30"
-    );
+    const from = new Date(start + "T00:00:00+05:30");
+    const until = new Date(end + "T00:00:00+05:30");
 
-    const until = new Date(
-      end + "T00:00:00+05:30"
-    );
-
-    until.setUTCDate(
-      until.getUTCDate() + 1
-    );
+    until.setUTCDate(until.getUTCDate() + 1);
 
     where.createdAt = {
       [Op.gte]: from,
@@ -157,7 +110,6 @@ async function generateExpenseReport({
 
   const rows = await Expense.findAll({
     where,
-
     attributes: [
       "createdAt",
       "description",
@@ -166,33 +118,18 @@ async function generateExpenseReport({
       "amount",
       "note"
     ],
-
     order: [
       ["createdAt", "ASC"],
       ["id", "ASC"]
     ],
-
     raw: true
   });
 
   if (rows.length === 0) {
-    throw reportError(
-      404,
-      "No transactions found for this period."
-    );
+    throw reportError(404, "No transactions found for this period.");
   }
 
-  const report = await uploadExpenseReport({
-    userId: user.id,
-    csv: buildCSV(rows)
-  });
-
-  return {
-    fileName: report.fileName,
-    downloadUrl: report.downloadUrl,
-    expiresIn: report.expiresIn,
-    totalTransactions: rows.length
-  };
+  return buildCSV(rows);
 }
 
 module.exports = {

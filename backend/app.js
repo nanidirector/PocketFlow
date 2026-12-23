@@ -222,6 +222,10 @@ app.use(
 );
 
 app.use(
+  "/api/reports",
+  require("./src/routes/reportRoutes")
+);
+app.use(
   "/api/premium",
   premiumRoutes
 );

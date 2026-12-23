@@ -182,76 +182,7 @@ function totals(rows) {
   ];
 }
 
-function saveCSV(rows, name) {
-  function quote(value) {
-    const text = String(value ?? "");
 
-    const safe = /^\s*[=+@-]/.test(text)
-      ? "'" + text
-      : text;
-
-    return (
-      '"' +
-      safe.replaceAll('"', '""') +
-      '"'
-    );
-  }
-
-  const data = [
-    [
-      "Date",
-      "Description",
-      "Category",
-      "Income (INR)",
-      "Expense (INR)",
-      "Notes",
-    ],
-
-    ...rows.map((r) => [
-      r.day,
-      r.description,
-      r.category,
-
-      (r.income / 100).toFixed(2),
-
-      (r.expense / 100).toFixed(2),
-
-      r.notes || r.note || "",
-    ]),
-  ];
-
-  const csv = data
-    .map((line) =>
-      line.map(quote).join(",")
-    )
-    .join("\r\n");
-
-  const blob = new Blob(
-    ["\uFEFF", csv],
-    {
-      type: "text/csv;charset=utf-8",
-    }
-  );
-
-  const link =
-    document.createElement("a");
-
-  link.href = URL.createObjectURL(blob);
-
-  link.download =
-    "PocketFlow-" + name + ".csv";
-
-  document.body.append(link);
-
-  link.click();
-
-  link.remove();
-
-  setTimeout(
-    () => URL.revokeObjectURL(link.href),
-    1000
-  );
-}
 
 function SummaryRow({
   label,
@@ -358,42 +289,58 @@ function Report({
   ] = totals(rows);
 
   async function download() {
-    if (
-      saving ||
-      !report.data?.total
-    ) {
-      return;
-    }
-
-    setSaving(true);
-
-    setError("");
-
-    try {
-      const data = await request(
-        "/expenses?view=csv" + range
-      );
-
-      if (
-        !Array.isArray(data?.expenses)
-      ) {
-        throw new Error(
-          "Could not read the CSV data."
-        );
-      }
-
-      saveCSV(
-        prepare(data.expenses),
-
-        mode +
-          (start ? "-" + start : "")
-      );
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
+  if (
+    saving ||
+    !report.data?.total
+  ) {
+    return;
   }
+
+  setSaving(true);
+
+  setError("");
+
+  try {
+    const data = await request(
+      "/reports/download",
+      {
+        method: "POST",
+
+        body:
+          start && end
+            ? {
+                start,
+                end
+              }
+            : {}
+      }
+    );
+
+    const url = new URL(
+      data.downloadUrl
+    );
+
+    if (
+      url.protocol !== "https:" ||
+      !url.hostname.endsWith(".amazonaws.com")
+    ) {
+      throw new Error(
+        "Invalid S3 download link."
+      );
+    }
+
+    window.location.assign(
+      url.href
+    );
+  } catch (err) {
+    setError(
+      err.message ||
+      "Could not download the report."
+    );
+  } finally {
+    setSaving(false);
+  }
+}
 
   return (
     <>

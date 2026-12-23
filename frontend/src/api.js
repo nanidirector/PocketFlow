@@ -66,7 +66,11 @@ console.log(
 );
 
   // Request timeout
-  const timeout = AbortSignal.timeout(15000);
+  const timeout = AbortSignal.timeout(
+  path === "/reports/download"
+    ? 60000
+    : 15000
+);
 
   let response;
 
@@ -110,6 +114,16 @@ console.log(
   const data = await response
     .json()
     .catch(() => null);
+
+  if (
+  response.status === 401 &&
+  data?.code === "PREMIUM_REQUIRED"
+) {
+  throw new Error(
+    data.message ||
+    "Premium membership required."
+  );
+}
 
   // Remove expired or invalid JWT
   if (

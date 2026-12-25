@@ -450,7 +450,7 @@ function TransactionForm({
         ) : detecting ? (
           "Detecting category…"
         ) : (
-          "Gemini automatically categorizes your description."
+          "category of your description."
         )}
       </output>
 

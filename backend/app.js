@@ -42,8 +42,9 @@ const ForgotPasswordRequest = require(
 
 const app = express();
 
-const host = "127.0.0.1";
-
+const host = process.env.RENDER === "true"
+  ? "0.0.0.0"
+  : "127.0.0.1";
 const port = Number(
   process.env.PORT || 3001
 );

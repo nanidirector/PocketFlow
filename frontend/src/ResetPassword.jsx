@@ -171,7 +171,7 @@ export default function ResetPassword() {
       <h1>Create a new password</h1>
 
       <p className="intro">
-        Use at least 15 characters.
+        Use at least 8 characters.
       </p>
 
       <form

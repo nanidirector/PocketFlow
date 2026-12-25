@@ -55,15 +55,11 @@ app.disable("x-powered-by");
 
 
 const allowedOrigins = [
-
   "http://localhost:5174",
-
   "http://127.0.0.1:5174",
-
   "http://localhost:4173",
-
   "http://127.0.0.1:4173",
-
+  "https://pocket-flow-theta.vercel.app"
 ];
 
 app.use(

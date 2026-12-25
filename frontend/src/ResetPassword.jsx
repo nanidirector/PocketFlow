@@ -88,10 +88,10 @@ export default function ResetPassword() {
 
     if (
       !password?.trim() ||
-      [...password].length < 15
+      [...password].length < 8
     ) {
       return setError(
-        "Use at least 15 characters."
+        "Use at least 8 characters."
       );
     }
 
